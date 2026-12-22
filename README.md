@@ -159,7 +159,7 @@ A question that comes up after the lock goes in `DECISIONS.md`. The builder adds
 - **`bun run done <id>`**, which a goal run needs to finish.
 - **You**, before you accept anything.
 
-The pre-commit hook (`.githooks/pre-commit`) runs the feature guard and the brief check on what's staged. It runs the harness's own tests only when a harness file is staged. `./init.sh` runs them only when the harness or bun has changed since they last passed on that machine. Those live in `harness/tests/` and stay out of the check, so the end of every turn runs only the project's tests and the guards.
+The pre-commit hook (`.githooks/pre-commit`) runs the feature guard and the brief check on what's staged. It runs the harness's own tests only when a harness file is staged; `package.json`, `CLAUDE.md` and `README.md` don't count, since every project edits those. `./init.sh` runs them only when the harness or bun has changed since they last passed on that machine. Those live in `harness/tests/` and stay out of the check, so the end of every turn runs only the project's tests and the guards.
 
 Two things the Stop hook handles on purpose:
 

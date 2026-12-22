@@ -8,7 +8,7 @@ bun scripts/check-features.ts --staged
 bun scripts/check-brief.ts --staged
 
 staged="$(git diff --cached --name-only --no-renames)"
-if ! grep -qE '^(harness|scripts|optional|\.githooks|\.claude)/|^(PROMPTS|CLAUDE|README)\.md$|^contracts/_TEMPLATE\.md$|^(package|tsconfig)\.json$|^init\.sh$|^\.gitattributes$' <<<"$staged"; then
+if ! grep -qE '^(harness|scripts|optional|\.githooks|\.claude)/|^PROMPTS\.md$|^contracts/_TEMPLATE\.md$|^init\.sh$|^\.gitattributes$' <<<"$staged"; then
   exit 0
 fi
 # The tests make throwaway repositories. Git's variables for this one (a

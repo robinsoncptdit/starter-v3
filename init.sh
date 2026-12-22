@@ -15,7 +15,7 @@ bun install
 # The harness's own tests start hundreds of processes, so they run here only
 # when the harness or bun has changed since they last passed on this machine.
 # Pre-commit runs them too, when a harness file is staged.
-harness_files=(harness scripts .githooks .claude/agents .claude/skills .claude/settings.json contracts/_TEMPLATE.md PROMPTS.md package.json tsconfig.json init.sh)
+harness_files=(harness scripts .githooks .claude/agents .claude/skills .claude/settings.json contracts/_TEMPLATE.md PROMPTS.md init.sh)
 harness_state() {
   bun --version
   git ls-files --cached --others --exclude-standard -- "${harness_files[@]}" | sort -u | while IFS= read -r f; do

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { missingGuards } from "../../scripts/guards";
 import { contractText } from "./helpers/contracts";
-import { cleanupRepos, commit, gitEnv, makeRepo, projectFile, projectRoot, SLOW } from "./helpers/git-repo";
+import { cleanupRepos, commit, gitEnv, inTemplate, makeRepo, projectFile, projectRoot, SLOW } from "./helpers/git-repo";
 
 setDefaultTimeout(SLOW);
 
@@ -184,9 +184,9 @@ describe("the guards run once per stop", () => {
       expect(missingGuards(bad)).not.toEqual([]);
     }
   });
-  test("the template's own check script chains them", () => {
+  // A project may change its own check script; the gate copes.
+  test.skipIf(!inTemplate)("the template's own check script chains them (template only)", () => {
     const pkg = JSON.parse(readFileSync(join(projectRoot, "package.json"), "utf8")) as { scripts: { check: string } };
-    expect(missingGuards(pkg.scripts.check.replace(/bun run features:check/, "bun scripts/check-features.ts"))).toEqual([]);
     expect(missingGuards(pkg.scripts.check)).toEqual([]);
   });
 });

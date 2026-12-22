@@ -58,6 +58,8 @@ describe("pre-commit", () => {
       return Bun.spawnSync(["bash", join(projectRoot, ".githooks/pre-commit")], { cwd: dir, env: gitEnv }).exitCode;
     };
     expect(commitWith({ "src/a.ts": "" })).toBe(0);
+    // A project edits these all the time. The Stop hook copes with an edited check script.
+    expect(commitWith({ "package.json": "{}", "tsconfig.json": "{}", "CLAUDE.md": "x", "README.md": "x" })).toBe(0);
     expect(commitWith({ "PROMPTS.md": "x" })).not.toBe(0);
   });
 });
@@ -74,7 +76,7 @@ describe("init.sh", () => {
     const dir = makeRepo({ "scripts/a.ts": "1", "src/b.ts": "1", "package.json": "{}" });
     expect(runs(dir)).toEqual({ ran: true, code: 0, err: "" });
     expect(runs(dir).ran).toBe(false);
-    write(dir, { "src/b.ts": "2" });
+    write(dir, { "src/b.ts": "2", "package.json": '{ "name": "x" }' });
     expect(runs(dir).ran).toBe(false);
     write(dir, { "scripts/a.ts": "2" });
     expect(runs(dir).ran).toBe(true);
