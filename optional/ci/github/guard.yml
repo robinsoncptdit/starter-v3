@@ -1,0 +1,77 @@
+# Optional. Copy to .github/workflows/guard.yml (README.md, "Optional: CI the agent can't reach").
+#
+# Runs the BASE branch's copy of the feature guard over a pull request's files.
+# pull_request_target always runs this workflow as it exists on the base
+# branch, so a pull request cannot change or remove this check by editing it.
+# Nothing from the pull request is ever executed: its checkout is read as data,
+# bun runs from the trusted checkout, and no secrets or write token are used.
+#
+# Never add a step here that installs, builds or tests the pull request's code.
+# That runs untrusted code in a privileged context. check.yml does that work
+# under plain pull_request instead.
+
+name: guard
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      # The label approves the commits a person saw when adding it, nothing
+      # later. Only the run started by adding guard-change itself accepts it.
+      # Every other run with the label on fails: new commits, a reopen, or a
+      # different label changing. The person reviews, removes guard-change and
+      # adds it again.
+      - name: guard-change counts only on the run its adding started
+        if: ${{ contains(github.event.pull_request.labels.*.name, 'guard-change') && !(github.event.action == 'labeled' && github.event.label.name == 'guard-change') }}
+        run: |
+          echo "::error::guard-change is on, but this run was not started by adding it. Review the pull request as it stands, then remove the label and add it again."
+          exit 1
+
+      - name: Check out the base branch (trusted)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          persist-credentials: false
+
+      - name: Check out the pull request (read as data, never executed)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+
+      - name: Install bun
+        uses: oven-sh/setup-bun@ecf28ddc73e819eb6fa29df6b34ef8921c743461 # v2.1.3
+        with:
+          bun-version: 1.4.4
+
+      - name: Protected files match the base branch
+        if: ${{ !contains(github.event.pull_request.labels.*.name, 'guard-change') }}
+        run: |
+          changed=0
+          for p_path in scripts/check-features.ts scripts/stop-gate.ts scripts/guards.ts scripts/agent-scope.ts .githooks .claude/settings.json .claude/agents .github/workflows; do
+            if [ ! -e "trusted/$p_path" ] && [ ! -e "pr/$p_path" ]; then
+              continue
+            fi
+            if ! diff -r "trusted/$p_path" "pr/$p_path" > /dev/null 2>&1; then
+              echo "::error::$p_path differs from the base branch. A person reviews the change and adds the guard-change label."
+              changed=1
+            fi
+          done
+          exit "$changed"
+
+      - name: Feature list passes the base branch's guard
+        working-directory: trusted
+        env:
+          FEATURES_UNLOCK: ${{ contains(github.event.pull_request.labels.*.name, 'guard-change') && '1' || '0' }}
+        run: bun scripts/check-features.ts --root ../pr --base-file features.json

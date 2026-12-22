@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Personal or generated, never part of a project's history.
+.claude/settings.local.json
+.claude/worktrees/
+.obsidian/
+.superpowers/
+.DS_Store
+
+# Written by ~/hub for its dashboard, read from disk only.
+/STATUS.md

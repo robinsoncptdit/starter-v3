@@ -1,0 +1,69 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push *)",
+      "Bash(*--no-verify*)",
+      "Bash(git commit -n *)",
+      "Bash(git -c *)",
+      "Bash(*core.hooksPath*)",
+      "Bash(*FEATURES_UNLOCK*)",
+      "Agent(isolation:worktree)",
+      "Edit(/scripts/agent-scope.ts)",
+      "Edit(/scripts/check-features.ts)",
+      "Edit(/scripts/stop-gate.ts)",
+      "Edit(/scripts/check-sizes.ts)",
+      "Edit(/scripts/done.ts)",
+      "Edit(/scripts/guards.ts)",
+      "Edit(/scripts/handoff.ts)",
+      "Edit(/scripts/harness-diff.ts)",
+      "Edit(/scripts/modules.ts)",
+      "Edit(/scripts/next.ts)",
+      "Edit(/scripts/owner.ts)",
+      "Edit(/scripts/prompts.ts)",
+      "Edit(/scripts/repo.ts)",
+      "Edit(/scripts/route.ts)",
+      "Edit(/harness/**)",
+      "Edit(/.githooks/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/agents/**)",
+      "Edit(/.github/**)",
+      "Edit(/optional/ci/**)",
+      "Read(/.env)",
+      "Read(/.env.*)",
+      "Read(!/.env.example)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/scripts/next.ts\" --brief 2>&1 || true"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/scripts/agent-scope.ts\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/scripts/stop-gate.ts\""
+          }
+        ]
+      }
+    ]
+  }
+}

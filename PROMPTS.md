@@ -1,0 +1,115 @@
+# Prompts
+
+Paste these to start sessions. Each one starts fresh: `/clear`, or a new terminal. `bun run next` prints the right one, filled in.
+
+## Interview (once, at the start)
+
+```
+We're starting a new project. Interview me, one question at a time, until you could write BRIEF.md and features.json without guessing. Ask about the problem, the users, what done looks like, what's out of scope, and constraints that are already decided. Don't propose technology unless I state it as a constraint.
+
+When you have enough:
+1. Fill BRIEF.md. One page, product level only.
+2. Replace the example in features.json with the real list.
+   - Keep F-001 as the walking skeleton for this project.
+   - Size each feature to fit one session.
+   - Write `outcome` as a change a user could observe.
+   - Write `verify` as steps a person would take against the running app.
+   - Leave `checks` empty and every `passes` false.
+   - Set risk to "high" where a mistake loses or leaks data, touches money or auth, or reaches a live system.
+   - Start a verify step only I can run (live systems, real credentials) with `Owner only (Claude never runs this):`.
+3. Put anything unsettled under "Open questions" in BRIEF.md.
+4. Add each safety limit I gave you to the boundaries table in CLAUDE.md. For each one, propose the hook or permission rule that would enforce it. I add it to .claude/settings.json; you're denied edits there.
+
+Leave "locked" false. I'll lock the list after I read it.
+```
+
+## Build (every session after that)
+
+```
+Run ./init.sh, read PROGRESS.md, then run `bun run next --brief`.
+
+If it names a Critic step, or only steps waiting on Chuck, say so and stop. Otherwise do the step it names, for the feature it names:
+
+- write-contract: If the feature touches code you haven't read, send one to three `scout` agents first, one per area. Write contracts/<id>.md from contracts/_TEMPLATE.md. Write `n/a` in each Hand-off line that doesn't apply. Commit.
+- revise-contract: Fix the contract for the Contract review findings, empty that line, commit. Count earlier failed contract reviews first: `git log --oneline --grep "^<id>: contract review, fails"`. At two or more, follow "Stuck" below before you change anything.
+- build: Run `bun run modules <id>`. If it says fan out, follow "Fan out" below. Otherwise write the feature's tests first, watch them fail, then build. Build only this feature. Then send the `verifier` agent the `verify` steps, except those marked "Owner only", and report what it saw. Fix what failed and send it again. `bun run check` must pass. Write today's date in the Built line and commit.
+- fix-diff: Fix the Diff review findings and empty that line. Count earlier failed diff reviews first: `git log --oneline --grep "^<id>: diff review, fails"`. At two or more, follow "Stuck" below before you change anything. Verify again as in build, update Built, commit.
+- fix-owner: Fix what Chuck's owner run found. Empty the Owner run line, and on a risk "high" feature empty Diff review too. Verify again as in build, update Built, commit.
+- finish: Add the test paths to the feature's `checks`, set `passes` to true, commit.
+
+Fan out: agents share this folder, so each one gets its own files. No worktrees. Only you commit.
+1. Write the shared types file, and in each module a stub that throws "not built". Typecheck, commit.
+2. Send one `test-writer` agent per module, all at once. Give each the contract path, its module's name and its test files.
+3. Run every new test. Each must fail because the behavior isn't built, not on an import. Commit, and note the commit.
+4. Send one `module-builder` agent per module, all at once. Give each the contract path, its module's name, the files it owns and its test files.
+5. Run `git diff --stat <commit from 3> -- tests contracts`. It must print nothing. Run the whole suite and fix what fails between modules yourself.
+If an agent reports that a test or the contract is wrong, stop the fan-out, fix it, commit, use that commit in step 5, and send that module's agents again.
+
+Stuck: the same review has failed twice, so more patching won't help. Before any fix, add a `## Stuck` section to the contract with: one command that reproduces the newest finding, and its output; three to five ranked guesses at the root cause, each with what you'd see if it were true; the one you're acting on. Change the approach for that cause, not the symptom. If no guess holds up, say so, commit the contract and stop.
+
+Notes: if the contract has a `## Notes for the next session` section, fix what you can while you're in this feature, delete the notes you fixed, and commit. They don't need a new review.
+
+If `bun run next` refuses, quote the refusal and stop. The one exception: a refusal about a Hand-off line you can fix without discarding anyone's work. Fix that line, commit, and run it again. Never discard or commit someone else's uncommitted changes to make it pass.
+
+After each step, run `bun run next --brief` again. Carry on while it names this same feature and a Build step. Stop when it names anything else.
+
+Never run a verify step marked "Owner only", and never write the Owner run line. Never run the critic as an agent of this session; you wrote the feature.
+
+Before you stop, rewrite PROGRESS.md, commit, and run `bun run done <id>`. If it says not done, keep going or say plainly why you can't. End your reply with the full output of `bun run next`.
+
+One feature per session. Don't start the next one.
+```
+
+## Goal (a Build session that runs on its own; `bun run next --goal` prints it filled in)
+
+Use it when you want to walk away. Run it in auto mode; `/goal` doesn't change permissions.
+Don't use it for an interview or a critic session. Those need judgment, not persistence.
+
+```
+/goal Follow the Build prompt in PROMPTS.md for <id>, now at step "<step>". Met when your latest message shows the output of `bun run done <id>`, run after your last commit, and that output starts with "done: <id>". A summary or a claim is not enough; the command's output must be there.
+
+Also met, with the work stopped, when your latest message shows one of these: `bun run next` refusing for a reason you may not fix, quoted; or a committed "Stuck" section in contracts/<id>.md that says no guess held up.
+
+Limits: work on <id> only. Don't start the step that comes next, and don't act as the critic. Don't run an "Owner only" step or write the Owner run line. Don't weaken, skip or delete a test. Stop after 20 turns and say what's left.
+```
+
+## How a high-risk feature moves
+
+A high-risk feature takes at least three build sessions and two critic sessions:
+contract → critic → build → critic → flip `passes`.
+Each critic verdict with findings sends it back to a build session.
+A failed owner run on a high-risk feature goes back to the critic, then to Chuck.
+
+Every hand-off starts a fresh session: run `/clear`, then paste what `bun run next` printed.
+
+## Critic (risk "high" features only, in a session that didn't build it; paste what `bun run next` prints)
+
+```
+You're reviewing feature <id>. You didn't write it.
+
+Read contracts/<id>.md, the feature's entry in features.json, and the diff since <commit>.
+
+<before building>  Is the contract complete? Do its proofs actually prove the outcome? If it lists modules, are the types and errors between them exact enough to build each one alone?
+<after building>   Does the change do what the contract says? Do the checks test the outcome, or just the code?
+
+You may send one `verifier` agent per proof or verify step. It reports; you judge. Report only failures, each with evidence: a command and its output, or a file and line. Skip style. Don't edit code.
+
+A finding fails the review only if it breaks the outcome, loses or leaks data, or leaves a proof that doesn't prove what it claims. Anything else that's real goes in a `## Notes for the next session` section after Hand-off, numbered, with its evidence. Notes don't fail the review.
+
+Write your verdict into the contract's Hand-off section: the Contract review line before building, the Diff review line after. Write `YYYY-MM-DD, none` if nothing fails. Otherwise write `YYYY-MM-DD, fails.` and number the findings below it. Commit the contract alone, with the message `<id>: contract review, none` or `<id>: contract review, fails` (diff review after building). End your reply with the full output of `bun run next`.
+```
+
+## Scaffolding review (at each new model release)
+
+```
+Read README.md "Scaffolding and safety limits".
+
+Take the next standard-risk feature and build it in one session, without writing a contract. Then compare it with features built the full way:
+- did the check pass first time?
+- did the verify steps hold?
+- were tests deleted or weakened?
+- if it fanned out, did the modules fit together, and what did it cost next to building alone?
+- how much rework did it need?
+
+Recommend which scaffolding to keep, loosen or remove: the contract step, one feature per session, the critic tier, fan-out, the verifier. Never touch the boundaries table in CLAUDE.md. Report the result; don't change files.
+```

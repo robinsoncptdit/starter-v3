@@ -1,0 +1,18 @@
+{
+  "locked": false,
+  "features": [
+    {
+      "id": "F-001",
+      "title": "Walking skeleton",
+      "outcome": "A fresh clone runs ./init.sh and ends with a passing check; the app starts and one request travels end to end through every layer the brief needs.",
+      "verify": [
+        "Clone into an empty folder and run ./init.sh; it exits 0.",
+        "Start the app with the command CLAUDE.md lists and make the one request; the expected response comes back."
+      ],
+      "checks": [],
+      "risk": "standard",
+      "depends_on": [],
+      "passes": false
+    }
+  ]
+}

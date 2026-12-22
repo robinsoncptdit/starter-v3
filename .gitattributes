@@ -1,0 +1,4 @@
+# The template commit a copy was exported from: git archive fills it in.
+harness/VERSION export-subst
+# A note for sessions working on the template itself; copies never get it.
+.claude/rules/template-only.md export-ignore

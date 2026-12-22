@@ -1,0 +1,20 @@
+{
+  "name": "starter-v2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "bun run typecheck && bun test --pass-with-no-tests --path-ignore-patterns='harness/**' && bun run features:check && bun scripts/next.ts --check && bun scripts/check-sizes.ts",
+    "typecheck": "tsc --noEmit",
+    "features:check": "bun scripts/check-features.ts",
+    "next": "bun scripts/next.ts",
+    "done": "bun scripts/done.ts",
+    "modules": "bun scripts/modules.ts",
+    "owner": "bun scripts/owner.ts",
+    "harness:diff": "bun scripts/harness-diff.ts",
+    "harness:test": "bun test ./harness/tests"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.3",
+    "typescript": "5.9.3"
+  }
+}
