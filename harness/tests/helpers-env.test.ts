@@ -39,7 +39,7 @@ test("a script the tests call in-process sees the environment the helpers set", 
     const h = await import(${JSON.stringify(join(projectRoot, "harness/tests/helpers/git-repo.ts"))});
     const { loadContract } = await import(${JSON.stringify(join(projectRoot, "scripts/repo.ts"))});
     const { record } = await import(${JSON.stringify(join(projectRoot, "scripts/owner.ts"))});
-    const dir = h.makeRepo({ "contracts/F-001.md": "# x\\n\\n## Hand-off\\n\\n- Contract review: n/a\\n- Built: 2026-12-22\\n- Diff review: n/a\\n- Owner run:\\n" });
+    const dir = h.makeRepo({ "contracts/F-001.md": "# x\\n\\n## Hand-off\\n\\n- Contract review: n/a\\n- Built: 2026-12-22\\n- Code review: 2026-12-22, none\\n- Diff review: n/a\\n- Owner run:\\n" });
     record(dir, "F-001", true, "ok", "2026-12-22");
     console.log(JSON.stringify({ author: h.git(dir, "log", "-1", "--format=%an"), versions: loadContract(dir, "F-001").history().length }));
     h.cleanupRepos();

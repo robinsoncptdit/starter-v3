@@ -37,6 +37,9 @@ export function precheck(root: string, id: string): { steps: string[] } | { refu
   if ("error" in p) return { refuse: `owner: ${id}: ${p.error}` };
   const h = p.handoff;
   if (h.Built.kind !== "built") return { refuse: `owner: ${id} isn't built yet; a Build session builds it first` };
+  if (h["Code review"].kind !== "none") {
+    return { refuse: `owner: ${id}'s code review hasn't passed yet; a Build session does that first` };
+  }
   if (f.risk === "high" && h["Diff review"].kind !== "none") {
     return { refuse: `owner: ${id}'s diff review hasn't passed yet; the critic reviews the change first` };
   }

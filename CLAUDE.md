@@ -32,6 +32,7 @@ Agents skip this list and do only what they were given.
 - `features.json`: the feature list. Once `"locked": true`, change only `passes`.
 - `contracts/F-xxx.md`: write it at the start of a feature, from `contracts/_TEMPLATE.md`. Its Modules section says who owns which file.
 - `.claude/agents/`: `scout`, `test-writer`, `module-builder` and `verifier`. `PROMPTS.md` says when to send each.
+- `.claude/skills/run-*/`: how to start the app, once Chuck has run `/run-skill-generator`. Follow it.
 - `PROGRESS.md`: current state. Rewrite it; don't append. At most 20 lines and 2,000 characters; each field says where overflow goes.
 - `DECISIONS.md`: decisions still open or not yet written anywhere else. Read it before you write a contract. At most 15 rows. When a decision settles, move it into the brief or a contract and delete the row.
 
@@ -52,6 +53,9 @@ Each rule names what enforces it. A rule enforced by prose only says so, and get
 | The feature list isn't locked while `BRIEF.md` has a placeholder, an empty section or an open question. | `scripts/check-brief.ts` via check, pre-commit and the Stop hook |
 | A contract's Outcome is the feature's, word for word. | `scripts/next.ts --check` |
 | A feature stays inside the brief's Out of scope and Given constraints. | prose only (`PROMPTS.md`, "Build" and "Critic"); a critic checks it on high-risk features |
+| No feature passes without a clean Code review line, and a fix for the critic or an owner run needs a new one. | `scripts/route.ts` via the router and the hand-off check. That `/code-review` really ran is prose only (`PROMPTS.md`, "Build") |
+| Claude never starts `/verify`. It doesn't know which steps are owner-only; the `verifier` agent does. | `.claude/settings.json` (`skillOverrides`) |
+| `/security-review` runs before a push. | prose only (README, "Before you push"); `bun run next` says so once every feature passes |
 | No two modules own the same file. | `scripts/modules.ts` via the hand-off check. Staying inside your own module's files is prose only |
 | The critic never runs as an agent of the session that built the feature. | `scripts/auto.ts` gives it its own session. By hand, prose only (`PROMPTS.md`, "Build") |
 | Claude never starts `bun run auto`. | `.claude/settings.json` deny; `scripts/auto.ts` refuses with CLAUDECODE set |

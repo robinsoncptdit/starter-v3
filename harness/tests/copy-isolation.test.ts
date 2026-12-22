@@ -28,6 +28,7 @@ It starts.
 
 - Contract review: n/a
 - Built: 2026-12-09
+- Code review: 2026-12-09, none
 - Diff review: n/a
 - Owner run: n/a
 `;

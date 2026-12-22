@@ -42,6 +42,12 @@ describe(".claude/settings.json", () => {
     expect(plugins["superpowers@superpowers-marketplace"]).toBe(false);
   });
 
+  // /verify doesn't know which steps are "Owner only". The verifier agent does.
+  test("keeps Claude from starting /verify by itself", () => {
+    const o = (settings as unknown as { skillOverrides: Record<string, string> }).skillOverrides;
+    expect(o).toEqual({ verify: "user-invocable-only" });
+  });
+
   test("runs the agent scope hook on every edit and shell command", () => {
     const pre = (settings.hooks.PreToolUse ?? []) as { matcher?: string; hooks: { command: string }[] }[];
     const h = pre.find((x) => x.hooks.some((c) => c.command.includes("scripts/agent-scope.ts")));

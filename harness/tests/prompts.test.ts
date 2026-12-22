@@ -88,7 +88,7 @@ describe("goal prompt", () => {
 
 describe("prompts stay small", () => {
   test("Build and Critic each fit well under a screenful of tokens", () => {
-    expect(extractPrompt(promptsMd, "Build").length).toBeLessThan(5500);
+    expect(extractPrompt(promptsMd, "Build").length).toBeLessThan(7000);
     expect(extractPrompt(promptsMd, "Critic").length).toBeLessThan(2000);
   });
 });
@@ -124,6 +124,28 @@ describe("every project file has a reader", () => {
     const interview = promptsMd.slice(promptsMd.indexOf("## Interview"), promptsMd.indexOf("## Build"));
     expect(interview).toContain("harness/examples/BRIEF.md");
     expect(interview).toContain('"None."');
+  });
+});
+
+describe("review commands", () => {
+  const build = extractPrompt(promptsMd, "Build");
+  const step = (name: string) => build.split("\n").find((l) => l.startsWith(`- ${name}:`)) ?? "";
+
+  test("the code review runs as the skill, on the commits the router names, and can't be recorded without a report", () => {
+    expect(step("code-review")).toContain("`code-review` skill with `high <commits>`");
+    expect(step("code-review")).toContain("Never write the line without a report");
+  });
+  test("every fix after a review clears the Code review line, so the fix gets reviewed", () => {
+    for (const s of ["fix-code", "fix-diff", "fix-owner"]) expect([s, step(s).includes("Code review")]).toEqual([s, true]);
+  });
+  test("/simplify runs only after a fan-out, before the review, and never on tests", () => {
+    const fanOut = build.slice(build.indexOf("Fan out:"), build.indexOf("Stuck:"));
+    expect(fanOut).toContain("`simplify` skill");
+    expect(build.replace(fanOut, "")).not.toContain("simplify");
+    expect(fanOut).toContain("Put back anything it changed in tests");
+  });
+  test("a goal run may stop when the review can't run", () => {
+    expect(extractPrompt(promptsMd, "Goal")).toContain("code review that won't run");
   });
 });
 

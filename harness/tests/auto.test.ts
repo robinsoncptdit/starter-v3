@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanupRepos, git, gitEnv, makeRepo, projectFile, projectRoot, SLOW, write } from "./helpers/git-repo";
+import { cleanupRepos, commit, git, gitEnv, makeRepo, projectFile, projectRoot, SLOW, write } from "./helpers/git-repo";
 
 setDefaultTimeout(SLOW);
 
@@ -73,6 +73,22 @@ describe("bun run auto", () => {
     expect(r.sessions.map((s) => (s.prompt.startsWith("/goal ") ? "build" : "critic"))).toEqual(["build", "critic", "build", "critic", "build"]);
   });
 
+  test("a bug the code review finds is fixed and reviewed again, without a stop", () => {
+    const dir = project([feat("F-001")]);
+    const r = auto(dir, "review-finds-bug");
+    expect(r.code).toBe(0);
+    const log = git(dir, "log", "--format=%s", "--reverse").split("\n");
+    expect(log.filter((l) => l.includes("code review"))).toEqual(["F-001: code review, fails", "F-001: code review, none"]);
+  });
+
+  test("after F-001, mentions the launch recipe once, and not when there is one", () => {
+    const list = [feat("F-001"), feat("F-002")];
+    expect(auto(project(list)).out.split("/run-skill-generator")).toHaveLength(2);
+    const dir = project(list);
+    commit(dir, { ".claude/skills/run-app/SKILL.md": "---\nname: run-app\ndescription: x\n---\n" });
+    expect(auto(dir).out).not.toContain("/run-skill-generator");
+  });
+
   test("runs in auto mode and lets background agents take longer than ten minutes", () => {
     const [s] = auto(project([feat("F-001")])).sessions;
     expect(s!.argv[s!.argv.indexOf("--permission-mode") + 1]).toBe("auto");
@@ -125,6 +141,13 @@ describe("bun run auto stops and asks", () => {
     const r = auto(project([feat("F-001", { risk: "high" })]), "critic-always-fails");
     expect(r.sessions.filter((s) => s.prompt.startsWith("You're reviewing"))).toHaveLength(3);
     expect(r.out).toContain("failed 3 times");
+    expect(r.code).toBe(1);
+  });
+
+  test("when the code review has failed three times", () => {
+    const r = auto(one(), "review-always-fails");
+    expect(r.out).toContain("F-001's code review has failed 3 times");
+    expect(r.sessions.length).toBeLessThanOrEqual(3);
     expect(r.code).toBe(1);
   });
 

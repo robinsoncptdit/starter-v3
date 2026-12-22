@@ -56,7 +56,7 @@ describe("bun run next", () => {
 
   test("owner waiting line names bun run owner and prints first", () => {
     const step = "Owner only (Claude never runs this): read the real thing.";
-    const reviewed = { "Contract review": "2026-12-09, none", Built: "2026-12-10", "Diff review": "2026-12-11, none" };
+    const reviewed = { "Contract review": "2026-12-09, none", Built: "2026-12-10", "Code review": "2026-12-10, none", "Diff review": "2026-12-11, none" };
     const dir = makeRepo({
       "PROMPTS.md": promptsMd,
       "features.json": features([feat("F-001", { verify: [step] }), feat("F-002")]),
@@ -73,7 +73,7 @@ describe("bun run next", () => {
 
   test("only owner work left prints no prompt", () => {
     const step = "Owner only (Claude never runs this): read the real thing.";
-    const reviewed = { "Contract review": "2026-12-09, none", Built: "2026-12-10", "Diff review": "2026-12-11, none" };
+    const reviewed = { "Contract review": "2026-12-09, none", Built: "2026-12-10", "Code review": "2026-12-10, none", "Diff review": "2026-12-11, none" };
     const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": features([feat("F-001", { verify: [step] })]) });
     commit(dir, { "contracts/F-001.md": contractText(reviewed) });
     const r = runNext(dir);
@@ -86,9 +86,21 @@ describe("bun run next", () => {
       "PROMPTS.md": promptsMd,
       "features.json": features([feat("F-001", { risk: "standard", passes: true, checks: ["tests/a.test.ts"] })]),
       "tests/a.test.ts": "",
-      "contracts/F-001.md": contractText({ "Contract review": "n/a", Built: "2026-12-10", "Diff review": "n/a", ...NO_OWNER }),
+      "contracts/F-001.md": contractText({ "Contract review": "n/a", Built: "2026-12-10", "Code review": "2026-12-10, none", "Diff review": "n/a", ...NO_OWNER }),
     });
-    expect(runNext(dir)).toMatchObject({ code: 0, stdout: "All features pass.\n" });
+    expect(runNext(dir)).toMatchObject({
+      code: 0,
+      stdout: "All features pass.\nBefore you push, type /security-review in a Claude Code session here (README, \"Before you push\").\n",
+    });
+  });
+
+  test("a code review step names the commits to review", () => {
+    const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": features([feat("F-001", { risk: "standard" })]) });
+    const std = { "Contract review": "n/a", "Diff review": "n/a", ...NO_OWNER } as const;
+    commit(dir, { "contracts/F-001.md": contractText(std) });
+    const added = git(dir, "rev-parse", "HEAD").slice(0, 7);
+    commit(dir, { "contracts/F-001.md": contractText({ ...std, Built: "2026-12-10" }) });
+    expect(runNext(dir, "--brief").stdout).toBe(`Next: Build, code-review. F-001. Commits: ${added}..HEAD. Fresh session.\n`);
   });
 
   test("a dirty contract refuses with exit 1", () => {

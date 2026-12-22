@@ -24,11 +24,12 @@ export interface ContractSnapshot {
   parentOfFirst?: string;
 }
 
-export const BUILD_STEPS = ["write-contract", "revise-contract", "build", "fix-diff", "fix-owner", "finish"] as const;
+export const BUILD_STEPS = ["write-contract", "revise-contract", "build", "code-review", "fix-code", "fix-diff", "fix-owner", "finish"] as const;
 export type BuildStep = (typeof BUILD_STEPS)[number];
 
 export type Next =
-  | { kind: "build"; id: string; step: BuildStep }
+  /** `since`: on a code-review step, the commit the review starts from. */
+  | { kind: "build"; id: string; step: BuildStep; since?: string }
   | { kind: "critic"; id: string; stage: "before" | "after"; since: string };
 
 export interface Waiting {
@@ -50,6 +51,40 @@ function firstReviewedCommit(versions: Version[]): string | undefined {
   }
   return undefined;
 }
+
+/**
+ * Where the next code review starts: the commit that recorded the last clean
+ * one, or the commit that added the contract, since the code comes after it.
+ */
+function codeReviewBase(versions: Version[]): string | undefined {
+  let clean: string | undefined;
+  for (const v of versions) {
+    const p = parseHandoff(v.text);
+    const isClean = "handoff" in p && p.handoff["Code review"].kind === "none";
+    if (isClean) clean = v.commit;
+    else if (clean !== undefined) return clean;
+  }
+  return clean ?? versions.at(-1)?.commit;
+}
+
+/**
+ * The critic or the owner run failed, the session cleared that line, and the
+ * Code review line still holds the review from before the fix. The line must
+ * have been empty in between, which also tells two reviews on one day apart.
+ */
+function staleCodeReview(f: Feature, h: Handoff, history: () => Version[]): boolean {
+  // Only the critic or an owner run can send reviewed code back.
+  if (f.risk !== "high" && ownerSteps(f).length === 0) return false;
+  if (h["Code review"].kind !== "none" || h["Diff review"].kind === "findings" || h["Owner run"].kind === "failed") return false;
+  for (const v of history()) {
+    const p = parseHandoff(v.text);
+    if ("error" in p || p.handoff["Code review"].kind !== "none") return false;
+    if (p.handoff["Diff review"].kind === "findings" || p.handoff["Owner run"].kind === "failed") return true;
+  }
+  return false;
+}
+
+const STALE = "the code changed after its code review; empty the Code review line";
 
 export type Step = { next: Next } | { wait: Waiting } | { refuse: string };
 
@@ -74,12 +109,17 @@ export function stepFor(f: Feature, c: ContractSnapshot | undefined): Step {
   }
   if (h["Contract review"].kind === "findings") return { next: { kind: "build", id, step: "revise-contract" } };
   if (h.Built.kind === "empty") return { next: { kind: "build", id, step: "build" } };
+  if (h["Code review"].kind === "findings") return { next: { kind: "build", id, step: "fix-code" } };
+  if (h["Diff review"].kind === "findings") return { next: { kind: "build", id, step: "fix-diff" } };
+  if (h["Code review"].kind === "empty") {
+    return { next: { kind: "build", id, step: "code-review", since: codeReviewBase(c.history()) } };
+  }
+  if (staleCodeReview(f, h, c.history)) return { refuse: `${id}: ${STALE}` };
   if (high && h["Diff review"].kind === "empty") {
     const since = firstReviewedCommit(c.history());
     if (since === undefined) return { refuse: `${id}: no commit of contracts/${id}.md records a contract review of "none"` };
     return { next: { kind: "critic", id, stage: "after", since } };
   }
-  if (h["Diff review"].kind === "findings") return { next: { kind: "build", id, step: "fix-diff" } };
   if (owner.length > 0 && h["Owner run"].kind === "empty") return { wait: { id, steps: owner } };
   if (h["Owner run"].kind === "failed") return { next: { kind: "build", id, step: "fix-owner" } };
   return { next: { kind: "build", id, step: "finish" } };
@@ -87,7 +127,10 @@ export function stepFor(f: Feature, c: ContractSnapshot | undefined): Step {
 
 export function route(features: Feature[], contracts: Map<string, ContractSnapshot>): Decision {
   const passing = new Set(features.filter((f) => f.passes).map((f) => f.id));
-  if (passing.size === features.length) return { waiting: [], done: true };
+  if (passing.size === features.length) {
+    const wrong = consistency(features, contracts)[0];
+    return wrong === undefined ? { waiting: [], done: true } : { refuse: wrong };
+  }
   const waiting: Waiting[] = [];
   const ready = features
     .filter((f) => !f.passes && f.depends_on.every((d) => passing.has(d)))
@@ -104,7 +147,7 @@ export function route(features: Feature[], contracts: Map<string, ContractSnapsh
   return { waiting };
 }
 
-const FINDING_LINES = ["Contract review", "Diff review", "Owner run"] as const;
+const FINDING_LINES = ["Contract review", "Code review", "Diff review", "Owner run"] as const;
 
 function holdsFindings(h: Handoff, name: (typeof FINDING_LINES)[number]): boolean {
   const k = h[name].kind;
@@ -154,7 +197,10 @@ export function consistency(features: Feature[], contracts: Map<string, Contract
       }
     }
 
+    if (staleCodeReview(f, h, c.history)) errors.push(`${f.id}: ${STALE}`);
+
     if (f.passes) {
+      if (h["Code review"].kind !== "none") errors.push(`${f.id}: passes but its code review isn't "none"`);
       if (f.risk === "high" && h["Diff review"].kind !== "none") errors.push(`${f.id}: passes but its diff review isn't "none"`);
       if (owner.length > 0 && h["Owner run"].kind !== "passed") {
         errors.push(`${f.id}: passes but Chuck's owner run isn't recorded as passed`);

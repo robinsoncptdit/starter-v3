@@ -28,6 +28,21 @@ function gitCalls(fn: () => void): number {
 const STANDARD = { "Contract review": "n/a", "Diff review": "n/a", "Owner run": "n/a" } as const;
 
 describe("loading contracts for the hand-off check", () => {
+  test("the whole history loads in one more git call, newest first, across a deletion and in any script", () => {
+    const dir = makeRepo({ "contracts/F-001.md": contractText(STANDARD, "v0 — ünï") });
+    for (let i = 1; i <= 3; i++) commit(dir, { "contracts/F-001.md": contractText(STANDARD, `v${i} — 日本`) });
+    git(dir, "rm", "-q", "contracts/F-001.md");
+    git(dir, "commit", "-q", "-m", "gone");
+    commit(dir, { "contracts/F-001.md": contractText(STANDARD, "v4") });
+    const c = loadContract(dir, "F-001");
+    const spy = spyOn(Bun, "spawnSync");
+    const history = c.history();
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+    expect(history.map((v) => v.text)).toEqual(["v4", "v3 — 日本", "v2 — 日本", "v1 — 日本", "v0 — ünï"].map((b) => contractText(STANDARD, b)));
+    expect(history.every((v) => git(dir, "show", `${v.commit}:contracts/F-001.md`) === v.text.trim())).toBe(true);
+  });
+
   test("git calls don't grow with a contract's history when no line holds findings", () => {
     const features: Feature[] = [feature("F-001", { risk: "standard" })];
     const dir = makeRepo({ "contracts/F-001.md": contractText(STANDARD, "v0") });

@@ -40,9 +40,9 @@ function exportCopy(tpl: string): string {
 const diff = (copy: string, ...args: string[]) => run(copy, "harness-diff.ts", args);
 
 describe("bun run harness:diff", () => {
-  test("reads ~/starter-v2 unless told otherwise", () => {
+  test("reads ~/starter-v3 unless told otherwise", () => {
     const r = run(exportCopy(template()), "harness-diff.ts", [], { HOME: "/nonexistent-home", STARTER_TEMPLATE: "" });
-    expect(r.stderr).toContain("/nonexistent-home/starter-v2");
+    expect(r.stderr).toContain("/nonexistent-home/starter-v3");
   });
 
   test("a fresh export is up to date", () => {

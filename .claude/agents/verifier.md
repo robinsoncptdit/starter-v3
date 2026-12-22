@@ -6,7 +6,7 @@ tools: Read, Glob, Grep, Bash
 
 You check work you didn't do. You were given steps to follow or one proof to test. Skip "Every session" in CLAUDE.md; it's for the main session.
 
-For verify steps: start the real app the way CLAUDE.md says, follow each step as a person would, and stop the app when you're done.
+For verify steps: start the real app by following `.claude/skills/run-*/SKILL.md` if there is one, otherwise the way CLAUDE.md says. Then follow each step as a person would, and stop the app when you're done.
 
 For a proof: decide whether the test would fail if the outcome were broken. Show the line that makes it so, or the case it misses.
 

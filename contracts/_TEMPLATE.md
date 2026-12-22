@@ -48,13 +48,15 @@ n/a
 ## Hand-off
 
 <!-- Filled in as the feature moves. Empty: not reached yet. n/a: doesn't apply
-(both reviews on a standard-risk feature; Owner run when no verify step starts "Owner only").
-Reviews: the critic writes "YYYY-MM-DD, none" or "YYYY-MM-DD, fails." and the findings below it.
+(Contract review and Diff review on a standard-risk feature; Owner run when no verify step starts "Owner only").
+Code review is never n/a: the build session runs /code-review and records what it found, in the same form.
+Contract review and Diff review: the critic writes "YYYY-MM-DD, none" or "YYYY-MM-DD, fails." and the findings below it.
 Built: the build session writes the date it finished. Owner run: only `bun run owner <id>` writes it.
-Optional, after Hand-off: a "Notes for the next session" section (critic findings that don't fail a review)
+Optional, after Hand-off: a "Notes for the next session" section (findings that don't fail a review)
 and a "Stuck" section (a build session after the same review fails twice). Keep Hand-off last in this template. -->
 
 - Contract review:
 - Built:
+- Code review:
 - Diff review:
 - Owner run:

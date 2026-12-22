@@ -38,7 +38,10 @@ export function render(d: Decision, promptsMd: string, goal = false): Rendered {
     const out = waitingLines.length > 0 ? `${waitingLines.join("\n")}\n` : "";
     return { stdout: out, stderr: `next: ${d.refuse}\n`, code: 1 };
   }
-  if (d.done) return { stdout: "All features pass.\n", stderr: "", code: 0 };
+  if (d.done) {
+    const push = 'Before you push, type /security-review in a Claude Code session here (README, "Before you push").';
+    return { stdout: `All features pass.\n${push}\n`, stderr: "", code: 0 };
+  }
   const lines = waitingLines;
   if (!d.next) {
     if (lines.length === 0) lines.push("No feature is ready: each one that fails depends on one that doesn't pass yet.");
@@ -49,7 +52,8 @@ export function render(d: Decision, promptsMd: string, goal = false): Rendered {
   let note = "";
   try {
     if (n.kind === "build") {
-      lines.push(`Next: Build, ${n.step}. ${n.id}. Fresh session.`);
+      const commits = n.since === undefined ? "" : ` Commits: ${printableBase(n.since)}..HEAD.`;
+      lines.push(`Next: Build, ${n.step}. ${n.id}.${commits} Fresh session.`);
       prompt = goal ? fillGoal(extractPrompt(promptsMd, "Goal"), n.id, n.step) : extractPrompt(promptsMd, "Build");
     } else {
       const stage = n.stage === "before" ? "before building" : "after building";

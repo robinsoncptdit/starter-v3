@@ -44,7 +44,7 @@ mkdirSync("contracts", { recursive: true });
 const file = join("contracts", `${id}.md`);
 const list = JSON.parse(readFileSync("features.json", "utf8")) as { features: { id: string; outcome: string; risk: string; verify: string[]; passes: boolean; checks: string[] }[] };
 const f = list.features.find((x) => x.id === id)!;
-const set = (line: "Contract review" | "Built" | "Diff review", value: string) =>
+const set = (line: "Contract review" | "Built" | "Code review" | "Diff review", value: string) =>
   writeFileSync(file, setLine(readFileSync(file, "utf8"), line, value));
 
 if (prompt.startsWith("You're reviewing")) {
@@ -73,7 +73,7 @@ const high = f.risk === "high";
 const owner = f.verify.some((v) => v.startsWith("Owner only"));
 if (!existsSync(file)) {
   const na = high ? "" : " n/a";
-  writeFileSync(file, `# ${id}\n\n## Outcome\n\n${f.outcome}\n\n## Hand-off\n\n- Contract review:${na}\n- Built:\n- Diff review:${na}\n- Owner run:${owner ? "" : " n/a"}\n`);
+  writeFileSync(file, `# ${id}\n\n## Outcome\n\n${f.outcome}\n\n## Hand-off\n\n- Contract review:${na}\n- Built:\n- Code review:\n- Diff review:${na}\n- Owner run:${owner ? "" : " n/a"}\n`);
   commit(`${id}: contract`);
   if (high) finish("contract written");
 }
@@ -87,7 +87,25 @@ if (/Contract review: \d.*fails/.test(text)) {
 if (/- Built:\s*\n/.test(text)) {
   set("Built", "2026-12-22");
   commit(`${id}: built`);
-  if (high || owner) finish("built");
+}
+if (/- Code review:(\s*\n| .*fails)/.test(readFileSync(file, "utf8"))) {
+  // One session: review, fix, review again. The one that never settles leaves its findings for the next session.
+  const reviews = Bun.spawnSync(["git", "log", "--oneline", "--grep", "code review, fails"]).stdout.toString().split("\n").length;
+  if (/Code review: .*fails/.test(readFileSync(file, "utf8"))) {
+    set("Code review", "");
+    writeFileSync("fix.ts", `// fix ${reviews}\n`);
+    commit(`${id}: fixed`);
+  }
+  if (mode === "review-finds-bug" || mode === "review-always-fails") {
+    set("Code review", `2026-12-22, fails.\n  1. finding ${reviews}`);
+    commit(`${id}: code review, fails`);
+    if (mode === "review-always-fails") finish("still failing");
+    set("Code review", "");
+    commit(`${id}: fixed`);
+  }
+  set("Code review", "2026-12-22, none");
+  commit(`${id}: code review, none`);
+  if (high || owner) finish("built and reviewed");
 }
 f.passes = true;
 f.checks = ["tests/a.test.ts"];

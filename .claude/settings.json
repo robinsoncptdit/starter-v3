@@ -3,6 +3,9 @@
     "superpowers@claude-plugins-official": false,
     "superpowers@superpowers-marketplace": false
   },
+  "skillOverrides": {
+    "verify": "user-invocable-only"
+  },
   "permissions": {
     "deny": [
       "Bash(git push *)",

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Shows how this copy's harness files differ from the template's.
 //
-//   bun run harness:diff                         against ~/starter-v2
+//   bun run harness:diff                         against ~/starter-v3
 //   bun run harness:diff <template folder>
 //   bun run harness:diff --base <commit> [...]   for a copy with no stamp
 //
@@ -71,7 +71,7 @@ function parseArgs(argv: string[]): Args | string {
     else rest.push(argv[i]!);
   }
   if (rest.length > 1) return "give at most one template folder";
-  return { template: resolve(rest[0] ?? (process.env.STARTER_TEMPLATE || join(homedir(), "starter-v2"))), base };
+  return { template: resolve(rest[0] ?? (process.env.STARTER_TEMPLATE || join(homedir(), "starter-v3"))), base };
 }
 
 function main(argv: string[]): number {

@@ -47,15 +47,12 @@ export function loadContract(root: string, id: string): ContractSnapshot {
     // A commit that deleted the file has no version of it.
     return show.ok ? { commit, text: show.out } : undefined;
   };
-  // Only the newest version is read now; older ones cost a git call each,
-  // so they load when a caller asks for the history.
+  // Only the newest version is read now. The older ones load together, in one
+  // more git call, when a caller asks for the history.
   const newest = commits[0] === undefined ? undefined : versionAt(commits[0]);
   let history: Version[] | undefined;
   const loadHistory = (): Version[] =>
-    (history ??= commits.flatMap((commit, i) => {
-      const v = i === 0 ? newest : versionAt(commit);
-      return v ? [v] : [];
-    }));
+    (history ??= [...(newest ? [newest] : []), ...versionsAt(root, commits.slice(1), rel)]);
   // When the newest commit deleted the file, the head is the last version before it.
   const head = newest ?? (commits.length > 1 ? loadHistory()[0] : undefined);
   const oldest = commits.at(-1);
@@ -78,6 +75,30 @@ export function loadContract(root: string, id: string): ContractSnapshot {
       return loadBase();
     },
   };
+}
+
+/** The file at each of these commits, in order. A commit without it is skipped. */
+function versionsAt(root: string, commits: string[], rel: string): Version[] {
+  if (commits.length === 0) return [];
+  const r = Bun.spawnSync(["git", "cat-file", "--batch"], {
+    cwd: root,
+    env: process.env,
+    stdin: new TextEncoder().encode(commits.map((c) => `${c}:${rel}\n`).join("")),
+  });
+  // Each answer is "<hash> blob <size>\n<size bytes>\n", or "<name> missing\n".
+  const out: Version[] = [];
+  let at = 0;
+  for (const commit of commits) {
+    const eol = r.stdout.indexOf(10, at);
+    if (eol < 0) break;
+    const blob = / blob (\d+)$/.exec(r.stdout.toString("utf8", at, eol));
+    at = eol + 1;
+    if (!blob) continue;
+    const end = at + Number(blob[1]);
+    out.push({ commit, text: r.stdout.toString("utf8", at, end) });
+    at = end + 1;
+  }
+  return out;
 }
 
 export function loadContracts(root: string, features: Feature[]): Map<string, ContractSnapshot> {

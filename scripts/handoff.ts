@@ -1,9 +1,9 @@
-// Reads a contract's "Hand-off" section: four lines that record where a
+// Reads a contract's "Hand-off" section: five lines that record where a
 // feature stands between sessions. The router and the consistency checks
 // route on these lines only, never on prose elsewhere.
 
-export type LineName = "Contract review" | "Built" | "Diff review" | "Owner run";
-export const LINE_NAMES: readonly LineName[] = ["Contract review", "Built", "Diff review", "Owner run"];
+export type LineName = "Contract review" | "Built" | "Code review" | "Diff review" | "Owner run";
+export const LINE_NAMES: readonly LineName[] = ["Contract review", "Built", "Code review", "Diff review", "Owner run"];
 
 export type LineState =
   | { kind: "empty" }
@@ -58,7 +58,7 @@ function classify(name: LineName, raw: string): LineState | undefined {
   const value = raw.replace(/<!--[\s\S]*?-->/g, "").trim();
   if (value === "") return { kind: "empty" };
   const first = value.split("\n")[0]!.trim();
-  if (/^n\/a$/i.test(first)) return name === "Built" ? undefined : { kind: "na" };
+  if (/^n\/a$/i.test(first)) return name === "Built" || name === "Code review" ? undefined : { kind: "na" };
   const dated = new RegExp(`^(${DATE})\\b`).exec(first);
   if (!dated) return undefined;
   const date = dated[1]!;
@@ -113,11 +113,14 @@ export function fitErrors(h: Handoff, risk: "standard" | "high", hasOwnerSteps: 
   return errors;
 }
 
-/** The contract with the Hand-off section's body removed, for comparing versions. */
+/** Sections a session adds while findings still stand. They change nothing the contract promises. */
+const SIDE_SECTIONS = /^## (?:Notes for the next session|Stuck)\b[^\n]*\n(?:(?!## )[^\n]*(?:\n|$))*/gm;
+
+/** What the contract promises: everything but the Hand-off body and the side sections. For comparing versions. */
 export function bodyWithoutHandoff(contractMd: string): string {
   const md = normalize(contractMd);
   const b = sectionBounds(md);
-  return b ? md.slice(0, b.start) + md.slice(b.end) : md;
+  return (b ? md.slice(0, b.start) + md.slice(b.end) : md).replace(SIDE_SECTIONS, "").trimEnd();
 }
 
 /** Replace one Hand-off line's value (and anything continuing it). Keeps the rest byte for byte, line endings included. */

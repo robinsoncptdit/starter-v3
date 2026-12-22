@@ -45,11 +45,19 @@ describe("bun run done", () => {
   test("a passing feature is done", () => {
     const dir = project({ passes: true, checks: ["tests/a.test.ts"] }, "true", {
       "tests/a.test.ts": "",
-      "contracts/F-001.md": contractText({ ...standard, Built: "2026-12-22" }),
+      "contracts/F-001.md": contractText({ ...standard, Built: "2026-12-22", "Code review": "2026-12-22, none" }),
     });
     const r = done(dir, "F-001");
     expect(r.out).toStartWith("done: F-001, passes");
     expect(r.code).toBe(0);
+  });
+
+  test("a built feature without its code review isn't done", () => {
+    const dir = project();
+    commit(dir, { "contracts/F-001.md": contractText({ ...standard, Built: "2026-12-22" }) });
+    const r = done(dir, "F-001");
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('"code-review" is still to do');
   });
 
   test("a high-risk feature that needs the critic is done for this session", () => {
@@ -62,7 +70,7 @@ describe("bun run done", () => {
 
   test("a feature waiting on an owner run is done for this session", () => {
     const dir = project({ verify: [OWNER_STEP] });
-    commit(dir, { "contracts/F-001.md": contractText({ "Contract review": "n/a", "Diff review": "n/a", Built: "2026-12-22" }) });
+    commit(dir, { "contracts/F-001.md": contractText({ "Contract review": "n/a", "Diff review": "n/a", Built: "2026-12-22", "Code review": "2026-12-22, none" }) });
     const r = done(dir, "F-001");
     expect(r.out).toContain("waiting on Chuck");
     expect(r.code).toBe(0);
@@ -71,7 +79,7 @@ describe("bun run done", () => {
   test("a failing check means not done, whatever the router says", () => {
     const dir = project({ passes: true, checks: ["tests/a.test.ts"] }, "false", {
       "tests/a.test.ts": "",
-      "contracts/F-001.md": contractText({ ...standard, Built: "2026-12-22" }),
+      "contracts/F-001.md": contractText({ ...standard, Built: "2026-12-22", "Code review": "2026-12-22, none" }),
     });
     const r = done(dir, "F-001");
     expect(r.code).toBe(1);
@@ -81,7 +89,7 @@ describe("bun run done", () => {
   test("uncommitted work means not done, new files included", () => {
     const dir = project({ passes: true, checks: ["tests/a.test.ts"] }, "true", {
       "tests/a.test.ts": "",
-      "contracts/F-001.md": contractText({ ...standard, Built: "2026-12-22" }),
+      "contracts/F-001.md": contractText({ ...standard, Built: "2026-12-22", "Code review": "2026-12-22, none" }),
     });
     write(dir, { "src/new.ts": "" });
     const r = done(dir, "F-001");

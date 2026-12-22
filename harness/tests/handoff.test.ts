@@ -12,6 +12,7 @@ function contract(lines: Partial<Record<LineName, string>> = {}, before = "# F-0
     "## Hand-off\n\n" +
     `- Contract review:${v("Contract review")}\n` +
     `- Built:${v("Built")}\n` +
+    `- Code review:${v("Code review")}\n` +
     `- Diff review:${v("Diff review")}\n` +
     `- Owner run:${v("Owner run")}\n`
   );
@@ -30,9 +31,9 @@ function err(md: string): string {
 }
 
 describe("parseHandoff", () => {
-  test("parses the shipped template as four empty lines", () => {
+  test("parses the shipped template as five empty lines", () => {
     const h = ok(template);
-    for (const n of ["Contract review", "Built", "Diff review", "Owner run"] as const) {
+    for (const n of ["Contract review", "Built", "Code review", "Diff review", "Owner run"] as const) {
       expect(h[n]).toEqual({ kind: "empty" });
     }
   });
@@ -46,6 +47,8 @@ describe("parseHandoff", () => {
       ["Diff review", "2026-12-09, none.", "none"],
       ["Contract review", "2026-12-09, fails.\n  1. x", "findings"],
       ["Built", "2026-12-09", "built"],
+      ["Code review", "2026-12-09, none", "none"],
+      ["Code review", "2026-12-09, fails.\n  1. x", "findings"],
       ["Owner run", "2026-12-09, passed, 412 people", "passed"],
       ["Owner run", "2026-12-09, failed, count off", "failed"],
       ["Owner run", "n/a", "na"],
@@ -73,6 +76,7 @@ describe("parseHandoff", () => {
 
   test("states a line doesn't allow are unreadable", () => {
     expect(err(contract({ Built: "2026-12-09, none" }))).toContain("Built line can't be read");
+    expect(err(contract({ "Code review": "n/a" }))).toContain("Code review line can't be read");
     expect(err(contract({ "Owner run": "2026-12-09, fails." }))).toContain("Owner run line can't be read");
     expect(err(contract({ "Diff review": "2026-12-09, passed, x" }))).toContain("Diff review line can't be read");
   });

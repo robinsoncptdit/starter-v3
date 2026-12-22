@@ -16,7 +16,7 @@
 // still exits 0). After each one this reads git, the check and the router, and
 // it stops for you when they don't show progress. Rerun it to carry on.
 
-import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { dirtyFiles } from "./done";
@@ -199,6 +199,21 @@ function failedReviews(root: string, id: string, line: LineName): number {
   return count;
 }
 
+function codeReviewClean(root: string, id: string): boolean {
+  const p = parseHandoff(loadContract(root, id).text ?? "");
+  return "handoff" in p && p.handoff["Code review"].kind === "none";
+}
+
+function firstFeaturePasses(root: string): boolean {
+  return loadFeatures(root).find((f) => f.id === "F-001")?.passes === true;
+}
+
+/** Whether /run-skill-generator has recorded how to start the app. Only a person can start that command. */
+function hasLaunchRecipe(root: string): boolean {
+  const dir = join(root, ".claude/skills");
+  return existsSync(dir) && readdirSync(dir).some((d) => d.startsWith("run-"));
+}
+
 /** Why the run can't go on after this session, or undefined when it can. */
 function problem(root: string, before: string, now: Extract<Now, { prompt: string }>, ended: Ended, repeats: number): string | undefined {
   if (ended.broken) return ended.broken;
@@ -220,8 +235,8 @@ function problem(root: string, before: string, now: Extract<Now, { prompt: strin
   const failure = firstFailure(root);
   if (failure !== undefined) return `\`bun run check\` fails:\n${failure}`;
 
-  if (now.kind === "critic") {
-    const line = now.key.includes("before") ? "Contract review" : "Diff review";
+  const line = now.kind === "build" ? "Code review" : now.key.includes("before") ? "Contract review" : "Diff review";
+  if (now.kind === "critic" || !codeReviewClean(root, now.id)) {
     if (failedReviews(root, now.id, line) >= MAX_FAILED_REVIEWS) {
       return `${now.id}'s ${line.toLowerCase()} has failed ${MAX_FAILED_REVIEWS} times. Read the findings in contracts/${now.id}.md before it goes round again.`;
     }
@@ -289,12 +304,16 @@ async function run(root: string, o: Options): Promise<number> {
   let cost = 0;
   let lastKey = "";
   let repeats = 0;
+  let startedBeforeF001 = false;
   const stop = (code: number, why: string): number => {
     if (history.length > 0) {
       console.log(`\nSessions (${history.length}), about $${cost.toFixed(2)} at API prices:`);
       for (const h of history) console.log(`  ${h}`);
     }
     console.log(`\n${code === 0 ? "" : "Stopped. "}${why}`);
+    if (startedBeforeF001 && firstFeaturePasses(root) && !hasLaunchRecipe(root)) {
+      console.log("\nF-001 passes, so there's an app to start. To save each later session from working out how, open `claude` here and type /run-skill-generator once, then commit what it writes.");
+    }
     tell(o, why);
     return code;
   };
@@ -322,6 +341,7 @@ async function run(root: string, o: Options): Promise<number> {
     repeats = now.key === lastKey ? repeats + 1 : 0;
     lastKey = now.key;
     const before = git(root, "rev-parse", "HEAD");
+    startedBeforeF001 ||= !firstFeaturePasses(root);
     const started = Date.now();
     console.log(`\nFresh session ${history.length + 1}: ${now.label}`);
     const ended = await session(root, now, o);

@@ -23,7 +23,7 @@ export function contractText(lines: Partial<Record<LineName, string>> = {}, body
   return (
     `# contract\n\n## Outcome\n\n${body}\n\n## Hand-off\n\n` +
     `- Contract review:${v("Contract review")}\n- Built:${v("Built")}\n` +
-    `- Diff review:${v("Diff review")}\n- Owner run:${v("Owner run")}\n`
+    `- Code review:${v("Code review")}\n- Diff review:${v("Diff review")}\n- Owner run:${v("Owner run")}\n`
   );
 }
 

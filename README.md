@@ -1,10 +1,11 @@
-# starter-v2
+# starter-v3
 
 A starting kit for running a project through the gauntlet with Claude Code. It gives you:
 
 - a one-page brief that every contract is held to;
 - a feature list the builder can't rewrite;
 - a short contract for each feature, written when that feature starts;
+- a code review of every feature, by a reviewer that never saw the build;
 - one check command that defines "done", enforced from the first commit;
 - one command, `bun run auto`, that runs the whole thing and starts a fresh session at each break;
 - four small agents that split up work inside a session, each kept in its lane.
@@ -20,7 +21,7 @@ Copy it to start a new project. Don't build inside this folder.
    ```
 
    ```
-   git -C ~/starter-v2 archive HEAD | tar -x -C ~/Projects/<project>
+   git -C ~/starter-v3 archive HEAD | tar -x -C ~/Projects/<project>
    ```
 
    ```
@@ -51,7 +52,7 @@ One command runs the project. Claude can't clear its own context, so this starts
 | Builder to critic | The critic never saw the build. |
 | Critic back to builder | The builder works from the written findings. |
 
-Within one standard feature there's no break: the contract, the build and the finish happen in one session. Each build session is a `/goal`. Each critic session is its usual prompt.
+Within one standard feature there's no break: the contract, the build, the code review and the finish happen in one session. The code review still gets its own context, because `/code-review` runs as a separate agent. Each build session is a `/goal`. Each critic session is its usual prompt.
 
 After every session it checks git, the check and the router itself. It doesn't take the session's word. It stops and tells you why when:
 
@@ -59,7 +60,7 @@ After every session it checks git, the check and the router itself. It doesn't t
 - a session made no progress, for example because it hit a decision only you can make;
 - work is uncommitted, or the check fails;
 - a session changed `BRIEF.md` or the harness, or a critic changed more than its contract;
-- the same review has failed three times;
+- the same review has failed three times, the code review included;
 - Claude Code didn't start in auto mode, doesn't trust the folder, or couldn't run `/goal`;
 - it reaches 10 sessions.
 
@@ -86,8 +87,23 @@ To sit with a session instead, type `/clear`, then `/next`. For one unattended s
 |---|---|---|
 | write-contract | Read the brief, the open decisions and the code the feature touches, then write the contract. Stop if the feature crosses the brief. | `scout`, only when the code spans several areas |
 | build | Tests first, then code. Alone, or side by side when the contract lists modules. | `test-writer` and `module-builder`, one per module |
+| build, simplify | After a fan-out only: `/simplify` merges what separate builders wrote twice. | four of its own |
 | build, verify | Follow the `verify` steps against the running app. | `verifier` |
+| code-review | `/code-review` reads the feature's commits for bugs. A bug sends the feature to fix-code, then round again. | one of its own |
 | finish | Record the proof files and set `passes`. | none |
+
+### The code review
+
+The router names the commits to review: everything since the contract was added, or since the last clean review. The build session starts `/code-review` on them. Claude Code runs it as a separate agent that sees the commits and `CLAUDE.md`, not the conversation, so the builder can't brief its own reviewer.
+
+- An Important bug or a security problem fails the review. Smaller ones go in the contract's notes.
+- The builder may overrule a finding only by writing the evidence in those notes. Read them.
+- A fix for the critic or for your owner run needs a new review, of the fix alone.
+- It looks for bugs. It doesn't check the change against the contract. The verifier does that on every feature, and the critic on high-risk ones.
+
+### How to start the app
+
+After F-001 passes, open `claude` in the project and type `/run-skill-generator`. Claude can't start that one itself. It works out how to build and start your app, and writes that to `.claude/skills/run-<name>/`. Read it, make sure it doesn't touch a live system, and commit it. The verifier follows it from then on. Skip it if one plain command starts your app.
 
 ### `/goal`
 
@@ -208,8 +224,8 @@ Two limits come from Claude Code. Hooks don't run in a folder you haven't truste
 
 Each feature is `"risk": "standard"` or `"risk": "high"`.
 
-- **standard:** the builder works against the check. No critic.
-- **high:** a separate critic session, which hasn't seen the build, reviews the contract before coding and the diff after.
+- **standard:** the builder works against the check, and `/code-review` reads the change. No critic.
+- **high:** the same, and a separate critic session, which hasn't seen the build, reviews the contract before coding and the diff after.
 
 Mark a feature high when a mistake loses data, leaks it, touches money or auth, or reaches a live system.
 
@@ -230,6 +246,21 @@ A step only you can run, such as a check against a live system, starts with "Own
 
 `bun run check` fails when the Hand-off lines contradict each other, so a slip gets fixed by the session that made it.
 
+## Before you push
+
+Claude never pushes. Before you do, open `claude` in the project and type:
+
+```
+/security-review
+```
+
+It reads every commit your GitHub copy's main branch doesn't have, so it sees problems that cross features. It needs that copy to compare with:
+
+- **No remote yet.** It fails with `ambiguous argument 'origin/HEAD...'`. Make the GitHub repository private and push. Until then, each feature's `/code-review` reports the security problems it sees.
+- **The same error with a remote.** Run `git remote set-head origin main`, then try again.
+
+Nothing blocks a push that skips this.
+
 ## Taking template updates
 
 A copy doesn't follow the template on its own. `git archive` writes the template commit into `harness/VERSION`, and `harness/manifest.json` lists the harness's own files. In the copy, run:
@@ -238,7 +269,7 @@ A copy doesn't follow the template on its own. `git archive` writes the template
 bun run harness:diff
 ```
 
-It lists what the template changed since, what both sides changed (merge those by hand), and what only the copy changed. It reads `~/starter-v2` unless you name another folder, counts only committed template changes, and changes nothing. A project made from the older starter-template needs its files moved over by hand.
+It lists what the template changed since, what both sides changed (merge those by hand), and what only the copy changed. It reads `~/starter-v3` unless you name another folder, counts only committed template changes, and changes nothing. A project made from the older starter-template needs its files moved over by hand.
 
 ## Optional: CI the agent can't reach
 
@@ -259,56 +290,60 @@ The workflows assume the default branch is `main` and bun 1.4.4. The action vers
 
 ## Scaffolding and safety limits
 
-Some of this kit makes up for what the model can't yet do reliably: one feature per session, contracts, critic rounds, fan-out, a separate verifier. At every new model release, run the "Scaffolding review" prompt and cut what no longer earns its cost.
+Some of this kit makes up for what the model can't yet do reliably: one feature per session, contracts, the code review, critic rounds, fan-out, a separate verifier. At every new model release, run the "Scaffolding review" prompt and cut what no longer earns its cost.
 
 The boundaries in `CLAUDE.md` are different. They protect data and people, and they never get cut because a model got better.
 
-## What changed from starter-template
+## What changed from starter-v2
 
-Built 2026-12-22 from starter-template at `d656609`, plus its uncommitted December 18 review limits.
+Built 2026-12-22 from starter-v2 at `f1bd3c7`.
 
-- The Stop hook keeps checking during a goal run and waits for background agents.
-- New commands: `bun run done`, `bun run modules`, `bun run next --goal`.
-- New agents, the scope hook, and the Modules section in contracts.
-- The harness tests don't need a git identity on the machine, and give slow process launches time. The runner's tests use Bun's own terminal, because macOS `script` refuses the socket Bun gives it as stdin.
-- `.gitignore` covers `STATUS.md`, Obsidian and local settings, so `bun run done` can ask for a clean tree.
-- `BRIEF.md` and `DECISIONS.md` now have readers. In starter-template the interview wrote them and no prompt read them again.
-- The list can't be locked over an unfinished brief, and a contract's Outcome must match `features.json`.
-- Every build step after the first rereads the contract.
-- `bun run auto` runs the project and gives each feature and each review a fresh session.
-- `/next` starts a session by hand. Pasting a prompt works less well: Claude Code marks a long paste as text from somewhere else.
-- A new project is sent to the interview, then told to lock the list. Before, `bun run next` named F-001 straight away.
-- `.env.example` is readable. The old exception for it never worked, because `!` can't undo a rule that starts with `/`.
-- Superpowers is off in these projects. Its skills start their own planning and worktrees, which this harness does its own way. To turn it back on, delete its lines from `enabledPlugins` in `.claude/settings.json`.
-- Commits that don't touch the harness skip its test suite, and sessions no longer print a whole prompt back at the end.
-- The old design notes under `docs/` stayed behind.
+- Every feature gets a `/code-review` before it can pass. In v2 nobody read a standard feature's code.
+- Contracts have a fifth Hand-off line, `Code review`. The check refuses a v2 contract without it, so finish a v2 project on v2.
+- `/simplify` runs after a fan-out, before the verifier and the review.
+- `bun run next` says to run `/security-review` once every feature passes.
+- `bun run auto` suggests `/run-skill-generator` after F-001 passes, and the verifier follows what it wrote.
+- Claude can't start `/verify` by itself.
+- Two v2 bugs are fixed. A session that wrote "Stuck" and stopped, as the prompt says to, failed the check. And when a feature's `passes` was set too early, `bun run next` said everything passed.
+- A contract's whole history loads in one git call, so longer histories don't slow the check.
+
+v2's own changes from starter-template are in its README.
 
 ## Proven, and not yet
 
-Checked on 2026-12-22 against the documentation for Claude Code 2.1.355, which loads the agents and the skill. Older versions may lack some of what this uses, so run `claude update` first.
+Checked on 2026-12-22 against Claude Code 2.1.355 and its documentation. Older versions may lack some of what this uses, so run `claude update` first.
 
-**Proven live in starter-template and people-inventory, December 2026.** These parts carried over unchanged:
+**Proven live in starter-template and people-inventory, December 2026:**
 
 - the SessionStart hook prints the next step, and a Stop hook message reaches the screen;
 - a failing check sends Claude back to work;
 - Bash deny rules fire, and Edit deny rules load;
 - the Interview, Build and Critic prompts in their earlier, pasted form.
 
-**Seen working in starterv2test, 2026-12-22:**
+**Seen working in starterv2test (v2), 2026-12-22:**
 
 - the interview through `/next`: it wrote the brief and six features, and the list was locked with no question open;
 - a build session that hit something it may not change logged it in `DECISIONS.md` and stopped.
 
-**Tested by script only.** The harness suite covers all of these. None has run in a live Claude Code session yet:
+**Run in the real Claude Code, with a script standing in for the model.** This shows the parts connect. It says nothing about how well Claude follows the prompts or how good the reviews are:
+
+- a build session starts `/code-review` on the commits the router names. The reviewer gets a fresh context without the builder's conversation;
+- a bug it reports goes to fix-code, then a second review, then finish;
+- a session that sets `passes` before the review is refused by the check, `bun run done` and the router;
+- Claude can start `/simplify` on a path. It can't start `/run-skill-generator` or `/verify`;
+- `/security-review` fails without a remote;
+- the `verifier` agent runs in the background and reports back.
+
+**Tested by script only.** The harness suite covers these. None has run in a live Claude Code session yet:
 
 - the Stop hook during a real `/goal` run, and with real background agents;
 - the `/goal` prompt, and whether the checking model reads `bun run done` the way it should;
 - `bun run auto`. A stand-in for `claude` plays its sessions in the tests;
-- the four agents, the scope hook, and a full fan-out;
+- the scope hook, and a full fan-out with `/simplify`;
 - the `Agent(isolation:worktree)` deny rule;
 - a builder stopping because a feature crosses the brief.
 
-**Never run anywhere:** the CI workflows, `bun run owner` in a live project, and an Edit or Read deny rule refusing something.
+**Never run anywhere:** the CI workflows, `bun run owner` in a live project, `/run-skill-generator` in a project made from this, and an Edit or Read deny rule refusing something.
 
 Try them in this order in a small project: the interview with `bun run auto`, one standard feature with `bun run auto --feature F-001`, a high-risk feature, then one feature with two modules. Move each item up when you've seen it work.
 
@@ -318,4 +353,5 @@ Try them in this order in a small project: the interview with `bun run auto`, on
 - One feature at a time, a JSON list where only `passes` changes, an init script and a progress file: [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents).
 - Specs stay at the product level, evaluators are separate, and harness parts go stale: [Harness design for long-running application development](https://www.anthropic.com/engineering/harness-design-long-running-apps).
 - Unattended sessions: [Run Claude Code programmatically](https://code.claude.com/docs/en/headless).
+- What [`/code-review`](https://code.claude.com/docs/en/code-review-local), [`/simplify`, `/security-review` and `/run-skill-generator`](https://code.claude.com/docs/en/commands) do.
 - How [`/goal`](https://code.claude.com/docs/en/goal), [hooks](https://code.claude.com/docs/en/hooks) and [subagents](https://code.claude.com/docs/en/sub-agents) behave.

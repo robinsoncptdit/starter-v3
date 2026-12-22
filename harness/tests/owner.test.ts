@@ -17,7 +17,7 @@ for (const k of ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_AUTHOR_NAME", 
 }
 
 const STEP = "Owner only (Claude never runs this): read the real thing.";
-const reviewed = { "Contract review": "2026-12-09, none", Built: "2026-12-10", "Diff review": "2026-12-11, none" };
+const reviewed = { "Contract review": "2026-12-09, none", Built: "2026-12-10", "Code review": "2026-12-10, none", "Diff review": "2026-12-11, none" };
 
 function repo(handoff: Parameters<typeof contractText>[0] | undefined, over: object = {}) {
   const f = { id: "F-001", title: "x", outcome: "x", verify: [STEP], checks: [], risk: "high", depends_on: [], passes: false, ...over };
@@ -63,6 +63,10 @@ describe("precheck", () => {
   test("not built", () => {
     const r = precheck(repo({ "Contract review": "2026-12-09, none" }), "F-001");
     expect(r).toEqual({ refuse: "owner: F-001 isn't built yet; a Build session builds it first" });
+  });
+  test("before the code review passed", () => {
+    const r = precheck(repo({ ...reviewed, "Code review": "" }), "F-001");
+    expect(r).toEqual({ refuse: "owner: F-001's code review hasn't passed yet; a Build session does that first" });
   });
   test("high risk before the diff review passed", () => {
     const r = precheck(repo({ ...reviewed, "Diff review": "" }), "F-001");
