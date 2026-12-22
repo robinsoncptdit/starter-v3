@@ -1,7 +1,9 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { MAX_MODULES, readModules } from "../../scripts/modules";
 import { contractText } from "./helpers/contracts";
-import { cleanupRepos, commit, makeRepo, projectFile, run, runNext } from "./helpers/git-repo";
+import { cleanupRepos, commit, makeRepo, projectFile, run, runNext, SLOW } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 afterAll(cleanupRepos);
 

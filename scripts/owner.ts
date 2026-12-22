@@ -86,13 +86,13 @@ export function record(root: string, id: string, passed: boolean, note: string, 
   const result = passed ? "passed" : "failed";
   const original = readFileSync(abs, "utf8");
   writeFileSync(abs, setLine(original, "Owner run", `${date}, ${result}, ${cleanNote(note)}`));
-  const c = Bun.spawnSync(["git", "commit", "-q", "-m", `${id}: owner run ${result}`, "--", rel], { cwd: root });
+  const c = Bun.spawnSync(["git", "commit", "-q", "-m", `${id}: owner run ${result}`, "--", rel], { cwd: root, env: process.env });
   if (c.exitCode !== 0) {
     // Never leave a written but uncommitted result behind.
     writeFileSync(abs, original);
     throw new Error(`git commit failed, nothing was recorded: ${c.stderr.toString().trim()}`);
   }
-  return Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: root }).stdout.toString().trim();
+  return Bun.spawnSync(["git", "rev-parse", "HEAD"], { cwd: root, env: process.env }).stdout.toString().trim();
 }
 
 async function main(argv: string[]): Promise<number> {

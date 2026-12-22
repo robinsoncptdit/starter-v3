@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import type { Feature } from "../../scripts/check-features";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { loadContract, loadContracts } from "../../scripts/repo";
 import { consistency } from "../../scripts/route";
 import { contractText, feature } from "./helpers/contracts";
-import { cleanupRepos, commit, git, makeRepo, write } from "./helpers/git-repo";
+import { cleanupRepos, commit, git, makeRepo, SLOW, write } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 afterAll(cleanupRepos);
 

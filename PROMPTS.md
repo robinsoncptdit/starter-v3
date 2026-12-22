@@ -20,7 +20,7 @@ When you have enough:
 3. Put anything unsettled under "Open questions" in BRIEF.md, with who answers it. When I answer one, work it into the section it affects and remove it. When none are left, write "None." The list can't be locked until then.
 4. Add each safety limit I gave you to the boundaries table in CLAUDE.md. For each one, propose the hook or permission rule that would enforce it. I add it to .claude/settings.json; you're denied edits there.
 
-Leave "locked" false. I'll lock the list after I read it.
+Leave "locked" false, even if I say the list looks good. When both files are finished and no question is open, commit them and stop. Don't start building in this session. Tell me to type /exit: `bun run auto` then shows me the list, locks it when I say yes, and builds in a fresh session. If I started you by hand, I lock it myself, then type /clear and /next.
 ```
 
 ## Build (every session after that)

@@ -1,11 +1,13 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { ask, cleanNote, gate, precheck, record } from "../../scripts/owner";
 import { contractText } from "./helpers/contracts";
-import { commit, git, makeRepo, projectRoot, run, write, gitEnv } from "./helpers/git-repo";
+import { commit, git, gitEnv, makeRepo, projectRoot, run, SLOW, write } from "./helpers/git-repo";
 import { cleanupRepos } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 afterAll(cleanupRepos);
 

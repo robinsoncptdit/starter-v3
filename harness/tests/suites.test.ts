@@ -1,7 +1,9 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanupRepos, git, gitEnv, makeRepo, projectRoot, write } from "./helpers/git-repo";
+import { cleanupRepos, git, gitEnv, makeRepo, projectRoot, SLOW, write } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 afterAll(cleanupRepos);
 
@@ -57,5 +59,34 @@ describe("pre-commit", () => {
     };
     expect(commitWith({ "src/a.ts": "" })).toBe(0);
     expect(commitWith({ "PROMPTS.md": "x" })).not.toBe(0);
+  });
+});
+
+describe("init.sh", () => {
+  const step = init.slice(init.indexOf("# The harness's own tests"), init.indexOf("bun run check"));
+  // Runs that part of init.sh with a stand-in for `bun run harness:test`.
+  const runs = (dir: string, ok = true) => {
+    const script = `set -euo pipefail\n${step.replace("bun run harness:test", `echo ran; ${ok ? "true" : "false"}`)}`;
+    const r = Bun.spawnSync(["bash", "-c", script], { cwd: dir, env: gitEnv });
+    return { ran: r.stdout.toString().includes("ran"), code: r.exitCode, err: r.stderr.toString() };
+  };
+  test("runs the harness suite once, then again only when the harness changes", () => {
+    const dir = makeRepo({ "scripts/a.ts": "1", "src/b.ts": "1", "package.json": "{}" });
+    expect(runs(dir)).toEqual({ ran: true, code: 0, err: "" });
+    expect(runs(dir).ran).toBe(false);
+    write(dir, { "src/b.ts": "2" });
+    expect(runs(dir).ran).toBe(false);
+    write(dir, { "scripts/a.ts": "2" });
+    expect(runs(dir).ran).toBe(true);
+    expect(runs(dir).ran).toBe(false);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-q", "-m", "x");
+    write(dir, { "harness/new.ts": "1" });
+    expect(runs(dir).ran).toBe(true);
+  });
+  test("a failing suite stops init.sh and runs again next time", () => {
+    const dir = makeRepo({ "scripts/a.ts": "1" });
+    expect(runs(dir, false).code).not.toBe(0);
+    expect(runs(dir).ran).toBe(true);
   });
 });

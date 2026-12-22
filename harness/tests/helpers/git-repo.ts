@@ -4,6 +4,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+/** Bun's limit is five seconds a test. One test here can start dozens of processes, which took longer than
+ *  that on a Mac. Each file that starts any calls setDefaultTimeout(SLOW) itself: the setting is per file. */
+export const SLOW = 180_000;
+
 export const projectRoot = join(import.meta.dir, "..", "..", "..");
 
 // Inside a git hook (pre-commit runs this suite), GIT_DIR, GIT_INDEX_FILE and

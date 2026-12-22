@@ -1,5 +1,7 @@
-import { afterAll, describe, expect, test } from "bun:test";
-import { cleanupRepos, emptyRepo, gitEnv, projectFile, projectRoot } from "./helpers/git-repo";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { cleanupRepos, emptyRepo, gitEnv, projectFile, projectRoot, SLOW } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 afterAll(cleanupRepos);
 

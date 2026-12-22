@@ -1,7 +1,9 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { briefErrors } from "../../scripts/check-brief";
 import { CAPS, sizeErrors } from "../../scripts/check-sizes";
-import { cleanupRepos, git, inTemplate, makeRepo, projectFile, run, write } from "./helpers/git-repo";
+import { cleanupRepos, git, inTemplate, makeRepo, projectFile, run, SLOW, write } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 afterAll(cleanupRepos);
 

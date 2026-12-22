@@ -1,8 +1,11 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { missingGuards } from "../../scripts/guards";
 import { contractText } from "./helpers/contracts";
-import { cleanupRepos, commit, gitEnv, makeRepo, projectFile, projectRoot } from "./helpers/git-repo";
+import { cleanupRepos, commit, gitEnv, makeRepo, projectFile, projectRoot, SLOW } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 afterAll(cleanupRepos);
 
@@ -162,5 +165,28 @@ describe("stop-gate and background agents", () => {
   test("an empty or missing list doesn't skip the check", () => {
     expect(stop(project("false"), { background_tasks: [] }).code).toBe(2);
     expect(stop(project("false")).code).toBe(2);
+  });
+});
+
+describe("the guards run once per stop", () => {
+  const guards = ["check-features.ts", "next.ts --check", "check-brief.ts", "check-sizes.ts"];
+  const chain = `true && ${guards.map((g) => `bun scripts/${g}`).join(" && ")}`;
+  test("a check script that chains them all leaves nothing to run directly", () => {
+    expect(missingGuards(chain)).toEqual([]);
+  });
+  test("one that drops a guard gets that guard run directly", () => {
+    expect(missingGuards(chain.replace(" && bun scripts/check-sizes.ts", ""))).toEqual(["check-sizes.ts"]);
+    expect(missingGuards("true")).toEqual(guards);
+    expect(missingGuards(undefined)).toEqual(guards);
+  });
+  test("one that could swallow a failure doesn't count", () => {
+    for (const bad of [`${chain} || true`, `${chain}; true`, `${chain} | cat`, `${chain} & true`, `# ${chain}`, chain.replace("check-brief.ts", "check-brief.ts --help")]) {
+      expect(missingGuards(bad)).not.toEqual([]);
+    }
+  });
+  test("the template's own check script chains them", () => {
+    const pkg = JSON.parse(readFileSync(join(projectRoot, "package.json"), "utf8")) as { scripts: { check: string } };
+    expect(missingGuards(pkg.scripts.check.replace(/bun run features:check/, "bun scripts/check-features.ts"))).toEqual([]);
+    expect(missingGuards(pkg.scripts.check)).toEqual([]);
   });
 });

@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { cleanupRepos, makeRepo } from "./helpers/git-repo";
+import { cleanupRepos, makeRepo, SLOW } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 test("cleanupRepos removes every repo the helpers made", () => {
   const a = makeRepo({ "x.txt": "x" });

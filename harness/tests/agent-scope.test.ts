@@ -1,9 +1,11 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { refusal } from "../../scripts/agent-scope";
-import { gitEnv, projectRoot } from "./helpers/git-repo";
+import { gitEnv, projectRoot, SLOW } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 const root = projectRoot;
 const elsewhere = mkdtempSync(join(tmpdir(), "elsewhere-"));

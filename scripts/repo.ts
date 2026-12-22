@@ -7,7 +7,8 @@ import { validate, type Feature } from "./check-features";
 import type { ContractSnapshot, Version } from "./route";
 
 function git(root: string, ...args: string[]): { ok: boolean; out: string; err: string } {
-  const r = Bun.spawnSync(["git", ...args], { cwd: root });
+  // Without `env`, Bun passes the environment this process started with, not process.env as it is now.
+  const r = Bun.spawnSync(["git", ...args], { cwd: root, env: process.env });
   return { ok: r.exitCode === 0, out: r.stdout.toString(), err: r.stderr.toString().trim() };
 }
 
@@ -85,7 +86,7 @@ export function loadContracts(root: string, features: Feature[]): Map<string, Co
 
 /** The empty tree's hash in this repository's object format (SHA-1 or SHA-256). */
 function emptyTree(root: string): string | undefined {
-  const r = Bun.spawnSync(["git", "hash-object", "-t", "tree", "--stdin"], { cwd: root, stdin: new Uint8Array() });
+  const r = Bun.spawnSync(["git", "hash-object", "-t", "tree", "--stdin"], { cwd: root, env: process.env, stdin: new Uint8Array() });
   return r.exitCode === 0 ? r.stdout.toString().trim() : undefined;
 }
 

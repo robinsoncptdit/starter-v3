@@ -1,9 +1,11 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commit, git, gitEnv, makeRepo, run, write } from "./helpers/git-repo";
+import { commit, git, gitEnv, makeRepo, run, SLOW, write } from "./helpers/git-repo";
 import { cleanupRepos } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 const exports: string[] = [];
 afterAll(() => {

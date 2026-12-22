@@ -1,8 +1,10 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { git, gitEnv, projectRoot } from "./helpers/git-repo";
+import { git, gitEnv, projectRoot, SLOW } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 // The barrier for observation 0272: a harness test must pass in a copy whose
 // own files have been filled in, not only in the template, where they are
@@ -103,5 +105,6 @@ test.skipIf(process.env[INSIDE] === "1")(
     expect(failed).toEqual([]);
     expect(r.exitCode).toBe(0);
   },
-  60_000,
+  // The whole suite again, inside this one test.
+  900_000,
 );

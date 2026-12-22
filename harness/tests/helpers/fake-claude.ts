@@ -34,7 +34,7 @@ const commit = (msg: string) => {
 if (mode === "untrusted") console.error("This folder is not trusted, so these settings in its .claude files are ignored: hooks");
 emit({ type: "system", subtype: "init", permissionMode: mode === "manual" ? "default" : "auto", session_id: flag("--session-id") });
 if (mode === "untrusted" || mode === "manual") {
-  await Bun.sleep(20_000);
+  await Bun.sleep(150_000);
   finish("should have been stopped");
 }
 if (mode === "goal-refused") finish("/goal can't run yet: hooks are off.");

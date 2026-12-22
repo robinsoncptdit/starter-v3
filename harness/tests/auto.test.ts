@@ -1,8 +1,10 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cleanupRepos, git, gitEnv, makeRepo, projectFile, projectRoot, write } from "./helpers/git-repo";
+import { cleanupRepos, git, gitEnv, makeRepo, projectFile, projectRoot, SLOW, write } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 const bin = mkdtempSync(join(tmpdir(), "fake-bin-"));
 mkdirSync(bin, { recursive: true });
@@ -63,19 +65,19 @@ describe("bun run auto", () => {
     const ids = r.sessions.map((s) => s.argv[s.argv.indexOf("--session-id") + 1]);
     expect(new Set(ids).size).toBe(2);
     expect(r.sessions.flatMap((s) => s.argv).filter((a) => ["--continue", "--resume", "--dangerously-skip-permissions"].includes(a))).toEqual([]);
-  }, 60_000);
+  });
 
   test("a high-risk feature alternates between builder and critic, each one fresh", () => {
     const r = auto(project([feat("F-001", { risk: "high" })]));
     expect(r.code).toBe(0);
     expect(r.sessions.map((s) => (s.prompt.startsWith("/goal ") ? "build" : "critic"))).toEqual(["build", "critic", "build", "critic", "build"]);
-  }, 60_000);
+  });
 
   test("runs in auto mode and lets background agents take longer than ten minutes", () => {
     const [s] = auto(project([feat("F-001")])).sessions;
     expect(s!.argv[s!.argv.indexOf("--permission-mode") + 1]).toBe("auto");
     expect(Number(s!.wait)).toBeGreaterThan(600_000);
-  }, 60_000);
+  });
 
   test("stops for an owner run, after building what else it can", () => {
     const step = "Owner only (Claude never runs this): check the live system.";
@@ -83,7 +85,7 @@ describe("bun run auto", () => {
     expect(r.sessions).toHaveLength(2);
     expect(r.out).toContain("bun run owner F-001");
     expect(r.code).toBe(0);
-  }, 60_000);
+  });
 });
 
 describe("bun run auto stops and asks", () => {
@@ -95,99 +97,108 @@ describe("bun run auto stops and asks", () => {
     expect(r.out).toContain("Chuck has to decide");
     expect(r.out).toContain("claude --resume");
     expect(r.code).toBe(1);
-  }, 60_000);
+  });
 
   test("when a session leaves work uncommitted", () => {
     const r = auto(one(), "dirty");
     expect(r.sessions).toHaveLength(1);
     expect(r.out).toContain("half-done.ts");
     expect(r.code).toBe(1);
-  }, 60_000);
+  });
 
   test("when /goal didn't run, though the session reported success", () => {
     const r = auto(one(), "goal-refused");
     expect(r.sessions).toHaveLength(1);
     expect(r.out).toContain("/goal can't run yet");
     expect(r.code).toBe(1);
-  }, 60_000);
+  });
 
   test.each([["untrusted", "trust"], ["manual", "auto mode"]])("at once when the session starts %s", (fake, word) => {
     const at = Date.now();
     const r = auto(one(), fake);
     expect(r.out).toContain(word);
     expect(r.code).toBe(1);
-    expect(Date.now() - at).toBeLessThan(15_000);
-  }, 60_000);
+    expect(Date.now() - at).toBeLessThan(60_000);
+  });
 
   test("when the same review has failed three times", () => {
     const r = auto(project([feat("F-001", { risk: "high" })]), "critic-always-fails");
     expect(r.sessions.filter((s) => s.prompt.startsWith("You're reviewing"))).toHaveLength(3);
     expect(r.out).toContain("failed 3 times");
     expect(r.code).toBe(1);
-  }, 60_000);
+  });
 
   test("when a critic changed more than its contract", () => {
     const r = auto(project([feat("F-001", { risk: "high" })]), "critic-edits-code");
     expect(r.out).toContain("src.ts");
     expect(r.code).toBe(1);
-  }, 60_000);
+  });
 
   test("when a session changed the brief or the harness", () => {
     const r = auto(one(), "edits-brief");
     expect(r.sessions).toHaveLength(1);
     expect(r.out).toContain("BRIEF.md");
     expect(r.code).toBe(1);
-  }, 60_000);
+  });
 
   test("at the session limit, and says how to go on", () => {
     const r = auto(one(), "", ["--sessions", "1"]);
     expect(r.sessions).toHaveLength(1);
     expect(r.out).toContain("--sessions");
     expect(r.code).toBe(1);
-  }, 60_000);
+  });
 
   test("after one feature, when asked for one", () => {
     const r = auto(one(), "", ["--feature", "F-001"]);
     expect(r.sessions).toHaveLength(1);
     expect(r.out).toContain("F-001 is finished");
     expect(r.code).toBe(0);
-  }, 60_000);
+  });
 });
 
 describe("bun run auto from the very start", () => {
-  // `script` gives it a terminal. macOS takes the command as arguments; Linux takes it after -c.
-  function inTerminal(dir: string, typed: string) {
+  // Bun's own terminal, not `script`: on macOS Bun gives a child's stdin a
+  // socket, and macOS `script` refuses one ("tcgetattr/ioctl: Operation not
+  // supported on socket").
+  async function inTerminal(dir: string, typed: string) {
     const log = join(dir, ".git", "fake.log");
-    const file = join(dir, "scripts/auto.ts");
-    const cmd =
-      process.platform === "darwin"
-        ? ["script", "-q", "/dev/null", "bun", file, "--quiet"]
-        : ["script", "-qec", `bun '${file}' --quiet`, "/dev/null"];
-    const r = Bun.spawnSync(cmd, {
+    let out = "";
+    let answered = false;
+    const p = Bun.spawn(["bun", join(dir, "scripts/auto.ts"), "--quiet"], {
       cwd: dir,
       env: { ...gitEnv, CLAUDECODE: "", PATH: `${bin}:${process.env.PATH}`, FAKE: "", FAKE_LOG: log, FAKE_BRIEF: brief },
-      stdin: new TextEncoder().encode(typed),
-      timeout: 40_000,
+      terminal: {
+        cols: 200,
+        rows: 50,
+        data(terminal, bytes) {
+          out += new TextDecoder().decode(bytes);
+          if (answered || !out.includes("(y/n)")) return;
+          answered = true;
+          terminal.write(typed);
+        },
+      },
     });
-    return { code: r.exitCode, out: r.stdout.toString(), sessions: existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").length : 0 };
+    const code = await p.exited;
+    p.terminal?.close();
+    return { code, out, sessions: existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").length : 0 };
   }
 
-  test("opens the interview, asks before it locks the list, then builds", () => {
+  test("opens the interview, asks before it locks the list, then builds", async () => {
     const dir = project([feat("F-001")], { locked: false, brief: "# Brief\n" });
-    const r = inTerminal(dir, "y\n");
+    const r = await inTerminal(dir, "y\n");
     expect(r.out).toContain("Title F-001");
     expect(r.out).toContain("All features pass");
     expect(git(dir, "log", "--format=%s")).toContain("Lock the feature list");
     expect(r.sessions).toBe(2);
-  }, 60_000);
+  });
 
-  test("anything but yes leaves the list unlocked and builds nothing", () => {
+  test("anything but yes leaves the list unlocked and builds nothing", async () => {
     const dir = project([feat("F-001")], { locked: false });
-    const r = inTerminal(dir, "n\n");
+    const r = await inTerminal(dir, "n\n");
     expect(r.out).toContain("stays unlocked");
     expect(JSON.parse(readFileSync(join(dir, "features.json"), "utf8")).locked).toBe(false);
     expect(r.sessions).toBe(0);
-  }, 60_000);
+  });
 });
 
 describe("bun run auto starts nothing", () => {
@@ -224,5 +235,5 @@ describe("bun run auto starts nothing", () => {
     expect(auto(dir).code).toBe(0);
     expect(existsSync(join(dir, ".git/harness-auto.lock"))).toBe(false);
     expect(git(dir, "status", "--porcelain")).toBe("");
-  }, 60_000);
+  });
 });

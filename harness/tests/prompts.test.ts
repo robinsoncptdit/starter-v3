@@ -145,3 +145,9 @@ describe("/next", async () => {
     expect(skill).toMatch(/^allowed-tools: Bash\(bun run --silent next --session\)$/m);
   });
 });
+
+test("the interview ends by handing back, so the build starts in a fresh session", () => {
+  const interview = extractPrompt(promptsMd, "Interview");
+  expect(interview).toContain("/exit");
+  expect(interview).toContain("Don't start building");
+});

@@ -27,7 +27,7 @@ Copy it to start a new project. Don't build inside this folder.
    git -C ~/Projects/<project> init
    ```
 
-2. In the copy, run `./init.sh`. It installs the dependencies, points git at `.githooks/`, and runs the harness tests and `bun run check`. Both must pass before anything else happens.
+2. In the copy, run `./init.sh`. It installs the dependencies, points git at `.githooks/`, and runs the harness tests and `bun run check`. The harness tests can take a few minutes on a Mac. Later runs skip them until the harness or bun changes. Both must pass before anything else happens.
 3. Make the first commit.
 4. Run `claude` once in the project folder, accept the trust prompt, and leave with `/exit`. Hooks don't run until you do.
 5. Run this in your terminal, and rerun it whenever it stops for you:
@@ -155,11 +155,11 @@ A question that comes up after the lock goes in `DECISIONS.md`. The builder adds
 
 `bun run check` runs the typecheck, the project's tests, the feature guard (`scripts/check-features.ts`), the hand-off check (`scripts/next.ts --check`, which also compares each contract's Outcome with `features.json` and reads its Modules table), the brief check (`scripts/check-brief.ts`) and the size check (`scripts/check-sizes.ts`). These run it:
 
-- **The Stop hook** (`scripts/stop-gate.ts`). It sends Claude back to work when the check fails. After two blocks in a row it lets the turn end and says on your screen that the check still fails. It also runs the guards directly, so editing the `check` script in `package.json` can't drop them. When the turn may end, it shows the next step.
+- **The Stop hook** (`scripts/stop-gate.ts`). It sends Claude back to work when the check fails. After two blocks in a row it lets the turn end and says on your screen that the check still fails. If someone edits the `check` script in `package.json` so it no longer runs a guard, the hook runs that guard directly. When the turn may end, it shows the next step.
 - **`bun run done <id>`**, which a goal run needs to finish.
 - **You**, before you accept anything.
 
-The pre-commit hook (`.githooks/pre-commit`) runs the feature guard and the brief check on what's staged. It runs the harness's own tests only when a harness file is staged. Those live in `harness/tests/` and stay out of the check, so the end of every turn runs only the project's tests and the guards.
+The pre-commit hook (`.githooks/pre-commit`) runs the feature guard and the brief check on what's staged. It runs the harness's own tests only when a harness file is staged. `./init.sh` runs them only when the harness or bun has changed since they last passed on that machine. Those live in `harness/tests/` and stay out of the check, so the end of every turn runs only the project's tests and the guards.
 
 Two things the Stop hook handles on purpose:
 
@@ -270,7 +270,7 @@ Built 2026-12-22 from starter-template at `d656609`, plus its uncommitted Decemb
 - The Stop hook keeps checking during a goal run and waits for background agents.
 - New commands: `bun run done`, `bun run modules`, `bun run next --goal`.
 - New agents, the scope hook, and the Modules section in contracts.
-- The harness tests no longer need a git identity on the machine or macOS's `script`. Both would have failed the first CI run.
+- The harness tests don't need a git identity on the machine, and give slow process launches time. The runner's tests use Bun's own terminal, because macOS `script` refuses the socket Bun gives it as stdin.
 - `.gitignore` covers `STATUS.md`, Obsidian and local settings, so `bun run done` can ask for a clean tree.
 - `BRIEF.md` and `DECISIONS.md` now have readers. In starter-template the interview wrote them and no prompt read them again.
 - The list can't be locked over an unfinished brief, and a contract's Outcome must match `features.json`.
@@ -294,12 +294,16 @@ Checked on 2026-12-22 against the documentation for Claude Code 2.1.355, which l
 - Bash deny rules fire, and Edit deny rules load;
 - the Interview, Build and Critic prompts in their earlier, pasted form.
 
+**Seen working in starterv2test, 2026-12-22:**
+
+- the interview through `/next`: it wrote the brief and six features, and the list was locked with no question open;
+- a build session that hit something it may not change logged it in `DECISIONS.md` and stopped.
+
 **Tested by script only.** The harness suite covers all of these. None has run in a live Claude Code session yet:
 
 - the Stop hook during a real `/goal` run, and with real background agents;
 - the `/goal` prompt, and whether the checking model reads `bun run done` the way it should;
 - `bun run auto`. A stand-in for `claude` plays its sessions in the tests;
-- `/next`, and the interview routing;
 - the four agents, the scope hook, and a full fan-out;
 - the `Agent(isolation:worktree)` deny rule;
 - a builder stopping because a feature crosses the brief.

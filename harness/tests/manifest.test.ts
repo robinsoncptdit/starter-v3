@@ -1,7 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { inTemplate, projectRoot } from "./helpers/git-repo";
+import { inTemplate, projectRoot, SLOW } from "./helpers/git-repo";
+
+setDefaultTimeout(SLOW);
 
 // Skips in a copy: a copy may add its own scripts or drop a harness file,
 // and `bun run harness:diff` reports that instead.
