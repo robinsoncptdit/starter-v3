@@ -135,3 +135,17 @@ export function setLine(contractMd: string, line: LineName, value: string): stri
   const replaced = (value === "" ? "" : ` ${value}`) + trailing;
   return contractMd.slice(0, b.start + l.valueStart) + replaced + contractMd.slice(b.start + l.valueEnd);
 }
+
+const words = (s: string) => s.replace(/<!--[\s\S]*?-->/g, " ").replace(/\s+/g, " ").trim();
+
+/** The contract's Outcome must be the feature's, word for word. Line breaks don't count. */
+export function outcomeError(contractMd: string, outcome: string): string | undefined {
+  const md = normalize(contractMd);
+  const m = /^## Outcome[^\n]*\n/m.exec(md);
+  if (!m) return "the contract has no Outcome section; copy it from features.json, word for word";
+  const rest = md.slice(m.index + m[0].length);
+  const mine = words(rest.slice(0, /^## /m.exec(rest)?.index));
+  if (mine === words(outcome)) return undefined;
+  const short = (s: string) => (s.length > 160 ? `${s.slice(0, 157)}...` : s);
+  return `the contract's Outcome doesn't match features.json. Contract: "${short(mine)}" features.json: "${short(words(outcome))}"`;
+}

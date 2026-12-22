@@ -2,7 +2,7 @@
 
 A starting kit for running a project through the gauntlet with Claude Code. It gives you:
 
-- a one-page brief;
+- a one-page brief that every contract is held to;
 - a feature list the builder can't rewrite;
 - a short contract for each feature, written when that feature starts;
 - one check command that defines "done", enforced from the first commit;
@@ -30,7 +30,7 @@ Copy it to start a new project. Don't build inside this folder.
 2. In the copy, run `./init.sh`. It installs the dependencies, points git at `.githooks/`, and runs the harness tests and `bun run check`. Both must pass before anything else happens.
 3. Make the first commit.
 4. **Interview session.** Open Claude Code in the copy and paste the "Interview" prompt from `PROMPTS.md`. Claude asks questions until it can write `BRIEF.md` and `features.json`.
-5. Read both files. When the feature list is right, set `"locked": true` in `features.json` and commit.
+5. Read both files. Answer the open questions and check "Out of scope", since builders hold every feature to it. Then set `"locked": true` in `features.json` and commit. The commit is refused while the brief is unfinished.
 6. **Build sessions.** Each one is a fresh session and does one feature. Run one of these in your terminal and paste what it prints:
    - `bun run next --copy` to work alongside it;
    - `bun run next --goal --copy` to let it run on its own. Use auto mode.
@@ -43,7 +43,7 @@ You don't need `/init`. `CLAUDE.md` is already written. Fill in its `<placeholde
 
 | Step | What happens | Agents |
 |---|---|---|
-| write-contract | Read the code the feature touches, then write the contract. | `scout`, one per area |
+| write-contract | Read the brief, the open decisions and the code the feature touches, then write the contract. Stop if the feature crosses the brief. | `scout`, one per area |
 | build | Tests first, then code. Alone, or side by side when the contract lists modules. | `test-writer` and `module-builder`, one per module |
 | build, verify | Follow the `verify` steps against the running app. | `verifier` |
 | finish | Record the proof files and set `passes`. | none |
@@ -72,27 +72,50 @@ Most features should build alone. Fan out when the parts share little code and t
 
 ## The files
 
-| File | What it holds | Who changes it |
-|---|---|---|
-| `BRIEF.md` | The problem, who it's for, what done looks like, and what's out of scope. One page. No technology choices unless they're given constraints. | Interview session, then you |
-| `features.json` | Every feature, with the change a user would see, how to verify it, its proof files, its risk and its `passes` flag. | Interview session drafts it. Once locked, builders flip `passes` only. |
-| `contracts/F-xxx.md` | Technical detail for one feature. Its Modules section says who owns which file. Its Hand-off section records where the feature stands. | The builder, at the start of the feature |
-| `PROGRESS.md` | Where things stand now. Rewritten each session, at most 20 lines. History is `git log`. | Every session |
-| `DECISIONS.md` | Decisions the code and the brief don't show yet. At most 15 rows. | Any session |
-| `CLAUDE.md` | Commands, the session loop, boundaries and what enforces each, and corrections. Under 100 lines. | You |
-| `PROMPTS.md` | The interview, build, goal, critic and scaffolding-review prompts. | You |
-| `.claude/agents/` | The four agents. | You |
-| `init.sh` | Takes a fresh clone to a passing check. | The builder, whenever setup changes |
+Every file a project keeps has someone who reads it at the step where it matters. If a file loses its reader, delete the file.
+
+| File | What it holds | Who reads it, and when | Who changes it | What checks it |
+|---|---|---|---|---|
+| `BRIEF.md` | The problem, who it's for, what done looks like, what's out of scope, and constraints already decided. One page. | A build session before it writes a contract. The critic, in both reviews. | Interview session, then you | Finished before the list is locked: no placeholders, no empty sections, no open questions. At most 80 lines. |
+| `features.json` | Every feature: the outcome a user would see, how to verify it, its proof files, its risk and its `passes` flag. | `bun run next` and `bun run done`, every time. Every build and critic session. | Interview session drafts it. Once locked, builders only flip `passes` and add proof files. | The feature guard, at every turn's end and every commit |
+| `contracts/F-xxx.md` | Technical detail for one feature, who owns which file, and where it stands. | `bun run next`, `bun run done`, every build step after the first, the agents, the critic. | The builder writes it. The critic and you fill in Hand-off lines. | Its Outcome matches `features.json`. Hand-off lines agree with each other. No two modules own one file. |
+| `PROGRESS.md` | Where things stand now, for people. History is `git log`. | You, and each build session as it starts. | Every session rewrites it | At most 20 lines |
+| `DECISIONS.md` | Decisions still open, or not written anywhere else yet. | A build session before it writes a contract. | Any session. A settled row moves into the brief or a contract. | At most 15 rows |
+| `CLAUDE.md` | Commands, the session loop, boundaries and what enforces each, and corrections. | Claude Code loads it into every session and agent. | You | Under 100 lines |
+| `PROMPTS.md` | The interview, build, goal, critic and scaffolding-review prompts. | `bun run next` prints from it. | You | The harness tests |
+
+These run the harness. You rarely open them:
+
+| File | What it's for |
+|---|---|
+| `contracts/_TEMPLATE.md` | The blank contract a builder copies. |
+| `.claude/agents/*.md` | The four agents. Claude Code loads each one's description, and the rest when it's sent. |
+| `.claude/settings.json` | Deny rules and hooks. |
+| `harness/manifest.json` | The harness's own files, for `bun run harness:diff`. |
+| `harness/examples/BRIEF.md` | A finished brief, for the interview to copy the level of. |
+| `package.json`, `tsconfig.json` | The `bun run` commands and TypeScript settings. The project adds to them. |
+| `init.sh` | Takes a fresh clone to a passing check. The builder adds setup steps. |
+| `.claude/rules/template-only.md` | Tells Claude this folder is the template. Copies never get it. |
+
+### Before you lock the list
+
+`BRIEF.md` binds every feature that follows, so it has to be finished first. While `"locked"` is `false`, nothing checks it. Once you set it to `true`, `bun run check` and the pre-commit hook refuse until:
+
+- every `<placeholder>` is gone;
+- every section says something. Write "None." where there's nothing to say;
+- "Open questions" says "None." Work each answer into the section it affects.
+
+A question that comes up after the lock goes in `DECISIONS.md`. The builder adds it, stops, and tells you.
 
 ## How "done" is enforced
 
-`bun run check` runs the typecheck, the project's tests, the feature guard (`scripts/check-features.ts`), the hand-off check (`scripts/next.ts --check`, which also reads each contract's Modules table) and the size check (`scripts/check-sizes.ts`). These run it:
+`bun run check` runs the typecheck, the project's tests, the feature guard (`scripts/check-features.ts`), the hand-off check (`scripts/next.ts --check`, which also compares each contract's Outcome with `features.json` and reads its Modules table), the brief check (`scripts/check-brief.ts`) and the size check (`scripts/check-sizes.ts`). These run it:
 
 - **The Stop hook** (`scripts/stop-gate.ts`). It sends Claude back to work when the check fails. After two blocks in a row it lets the turn end and says on your screen that the check still fails. It also runs the guards directly, so editing the `check` script in `package.json` can't drop them. When the turn may end, it shows the next step.
 - **`bun run done <id>`**, which a goal run needs to finish.
 - **You**, before you accept anything.
 
-The pre-commit hook (`.githooks/pre-commit`) runs the feature guard on the staged list, then the harness's own tests. Those live in `harness/tests/` and stay out of the check, so the end of every turn runs only the project's tests and the guards.
+The pre-commit hook (`.githooks/pre-commit`) runs the feature guard and the brief check on what's staged, then the harness's own tests. Those live in `harness/tests/` and stay out of the check, so the end of every turn runs only the project's tests and the guards.
 
 Two things the Stop hook handles on purpose:
 
@@ -146,10 +169,10 @@ Mark a feature high when a mistake loses data, leaks it, touches money or auth, 
 
 Two rules keep critic rounds from running on:
 
-- **Severity.** A finding fails a review only if it breaks the outcome, loses or leaks data, or leaves a proof that doesn't prove what it claims. Other real findings go in the contract as "Notes for the next session".
+- **Severity.** A finding fails a review only if it breaks the outcome, crosses the brief's scope or a constraint, loses or leaks data, or leaves a proof that doesn't prove what it claims. Other real findings go in the contract as "Notes for the next session".
 - **Round cap.** When the same review has failed twice, the build session stops patching, writes a "Stuck" section in the contract, and changes approach.
 
-Both are prose only. If a session ignores either one, add it to the hand-off check.
+Both are prose only. So is staying inside the brief: a script can tell that `BRIEF.md` is finished, not that a contract respects it. On a standard feature only the builder checks that. Mark a feature high if crossing the brief would do harm.
 
 The critic is always its own session, never an agent of the build session. The builder would write its reviewer's brief. Inside a critic session, `verifier` agents can check proofs. They report and the critic judges.
 
@@ -203,6 +226,9 @@ Built 2026-12-22 from starter-template at `d656609`, plus its uncommitted Decemb
 - New agents, the scope hook, and the Modules section in contracts.
 - The harness tests no longer need a git identity on the machine or macOS's `script`. Both would have failed the first CI run.
 - `.gitignore` covers `STATUS.md`, Obsidian and local settings, so `bun run done` can ask for a clean tree.
+- `BRIEF.md` and `DECISIONS.md` now have readers. In starter-template the interview wrote them and no prompt read them again.
+- The list can't be locked over an unfinished brief, and a contract's Outcome must match `features.json`.
+- Every build step after the first rereads the contract.
 - The old design notes under `docs/` stayed behind.
 
 ## Proven, and not yet
@@ -219,7 +245,8 @@ Built 2026-12-22 from starter-template at `d656609`, plus its uncommitted Decemb
 - the Stop hook during a real `/goal` run, and with real background agents;
 - the `/goal` prompt, and whether the checking model reads `bun run done` the way it should;
 - the four agents, the scope hook, and a full fan-out;
-- the `Agent(isolation:worktree)` deny rule.
+- the `Agent(isolation:worktree)` deny rule;
+- a builder stopping because a feature crosses the brief.
 
 **Never run anywhere:** the CI workflows, `bun run owner` in a live project, and an Edit or Read deny rule refusing something.
 

@@ -166,3 +166,25 @@ describe("review verdicts are exact", () => {
     expect(ok(contract({ "Contract review": "2026-12-09, Fails.\n  1. x" }))["Contract review"].kind).toBe("findings");
   });
 });
+
+import { outcomeError } from "../../scripts/handoff";
+
+describe("outcomeError", () => {
+  const c = (outcome: string) => `# F-001\n\n## Outcome\n\n${outcome}\n\n## Approach\n\nx\n`;
+
+  test("the same words pass, however the lines wrap", () => {
+    expect(outcomeError(c("IT staff can see\n  every device."), "IT staff can see every device.")).toBeUndefined();
+  });
+  test("different words fail and show both", () => {
+    const e = outcomeError(c("IT staff can see most devices."), "IT staff can see every device.");
+    expect(e).toContain("most devices");
+    expect(e).toContain("every device");
+  });
+  test("a missing section and the blank placeholder fail", () => {
+    expect(outcomeError("# F-001\n", "x")).toContain("no Outcome section");
+    expect(outcomeError(c("<Copy it from features.json, word for word.>"), "x")).toBeDefined();
+  });
+  test("a comment in the section is ignored", () => {
+    expect(outcomeError(c("<!-- from features.json -->\nIt works."), "It works.")).toBeUndefined();
+  });
+});

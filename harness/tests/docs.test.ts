@@ -39,4 +39,13 @@ describe.skipIf(!inTemplate)("README agrees with the harness (template only)", a
   test("the template-only rule stays out of exported copies", async () => {
     expect(await projectFile(".gitattributes")).toContain(".claude/rules/template-only.md export-ignore");
   });
+
+  test("the README says who reads, changes and checks every project file", () => {
+    const files = section(readme, "The files");
+    for (const f of ["BRIEF.md", "features.json", "contracts/F-xxx.md", "PROGRESS.md", "DECISIONS.md", "CLAUDE.md", "PROMPTS.md"]) {
+      const row = files.split("\n").find((l) => l.startsWith(`| \`${f}\` |`));
+      expect([f, row?.split("|").length]).toEqual([f, 7]);
+      expect([f, row?.split("|").slice(1, 6).every((c) => c.trim() !== "")]).toEqual([f, true]);
+    }
+  });
 });

@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "bun run typecheck && bun test --pass-with-no-tests --path-ignore-patterns='harness/**' && bun run features:check && bun scripts/next.ts --check && bun scripts/check-sizes.ts",
+    "check": "bun run typecheck && bun test --pass-with-no-tests --path-ignore-patterns='harness/**' && bun run features:check && bun scripts/next.ts --check && bun scripts/check-brief.ts && bun scripts/check-sizes.ts",
     "typecheck": "tsc --noEmit",
     "features:check": "bun scripts/check-features.ts",
     "next": "bun scripts/next.ts",

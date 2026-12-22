@@ -89,3 +89,37 @@ describe("prompts stay small", () => {
     expect(extractPrompt(promptsMd, "Critic").length).toBeLessThan(2000);
   });
 });
+
+// BRIEF.md and DECISIONS.md were once written and then never read. Every file a
+// project keeps has a prompt that reads it, at the step where it matters.
+describe("every project file has a reader", () => {
+  const build = extractPrompt(promptsMd, "Build");
+  const critic = extractPrompt(promptsMd, "Critic");
+  const line = (step: string) => build.split("\n").find((l) => l.startsWith(`- ${step}:`)) ?? "";
+
+  test("writing a contract starts from the brief and the open decisions, and stops on a conflict", () => {
+    expect(line("write-contract")).toContain("BRIEF.md");
+    expect(line("write-contract")).toContain("DECISIONS.md");
+    expect(line("write-contract")).toContain("Out of scope");
+    expect(line("write-contract")).toContain("stop");
+  });
+  test("every later step rereads the contract and the feature's entry", () => {
+    expect(build).toContain("read contracts/<id>.md and the feature's entry in features.json");
+  });
+  test("a session reads PROGRESS.md and records new decisions", () => {
+    expect(build).toContain("read PROGRESS.md");
+    expect(build).toContain("goes in DECISIONS.md");
+  });
+  test("the critic judges against the brief too", () => {
+    expect(critic).toContain("BRIEF.md");
+    expect(critic).toContain("Given constraint");
+  });
+  test("a goal run may stop on a conflict with the brief", () => {
+    expect(extractPrompt(promptsMd, "Goal")).toContain("BRIEF.md");
+  });
+  test("the interview knows the brief must be finished before the lock", () => {
+    const interview = promptsMd.slice(promptsMd.indexOf("## Interview"), promptsMd.indexOf("## Build"));
+    expect(interview).toContain("harness/examples/BRIEF.md");
+    expect(interview).toContain('"None."');
+  });
+});

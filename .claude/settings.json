@@ -9,6 +9,7 @@
       "Bash(*FEATURES_UNLOCK*)",
       "Agent(isolation:worktree)",
       "Edit(/scripts/agent-scope.ts)",
+      "Edit(/scripts/check-brief.ts)",
       "Edit(/scripts/check-features.ts)",
       "Edit(/scripts/stop-gate.ts)",
       "Edit(/scripts/check-sizes.ts)",

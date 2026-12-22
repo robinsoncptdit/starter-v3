@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Feature } from "./check-features";
+import { outcomeError } from "./handoff";
 import { readModules } from "./modules";
 import { extractPrompt, fillCritic, fillGoal } from "./prompts";
 import { hasCommits, loadContracts, loadFeatures, printableBase, repoRoot } from "./repo";
@@ -72,8 +73,12 @@ function check(root: string): number {
   const contracts = loadContracts(root, features);
   const errors = consistency(features, contracts);
   for (const f of features) {
-    const head = f.passes ? undefined : contracts.get(f.id)?.head;
-    const m = head ? readModules(head.text) : undefined;
+    const head = contracts.get(f.id)?.exists ? contracts.get(f.id)?.head : undefined;
+    // A passing contract from before the Hand-off section is history; consistency() lets it stand too.
+    if (!head || (f.passes && /^## Critic review/m.test(head.text))) continue;
+    const outcome = outcomeError(head.text, f.outcome);
+    if (outcome) errors.push(`${f.id}: ${outcome}`);
+    const m = f.passes ? undefined : readModules(head.text);
     if (m?.kind === "invalid") errors.push(...m.errors.map((e) => `${f.id}: Modules: ${e}`));
   }
   if (errors.length === 0) return 0;

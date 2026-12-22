@@ -1,6 +1,6 @@
 # <project>: brief
 
-One page. Product level only. No frameworks, schemas or file layouts unless they're given constraints. Technical detail goes in `contracts/` when each feature starts.
+One page. Product level only. `harness/examples/BRIEF.md` shows a finished one. No frameworks, schemas or file layouts unless they're given constraints. Technical detail goes in `contracts/` when each feature starts.
 
 ## Problem
 
@@ -28,4 +28,4 @@ One page. Product level only. No frameworks, schemas or file layouts unless they
 
 ## Open questions
 
-<What the interview couldn't settle. Each one names who answers it.>
+<What the interview couldn't settle, and who answers it. Work each answer into the section it affects, then write "None." The feature list can't be locked before that. After the lock, new questions go in `DECISIONS.md`.>

@@ -36,4 +36,7 @@ describe("pre-commit", () => {
     expect(guard).toBeGreaterThan(-1);
     expect(suite).toBeGreaterThan(guard);
   });
+  test("refuses to commit a locked list while the brief is unfinished", () => {
+    expect(hook).toContain("bun scripts/check-brief.ts --staged");
+  });
 });

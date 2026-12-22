@@ -8,7 +8,7 @@ Paste these to start sessions. Each one starts fresh: `/clear`, or a new termina
 We're starting a new project. Interview me, one question at a time, until you could write BRIEF.md and features.json without guessing. Ask about the problem, the users, what done looks like, what's out of scope, and constraints that are already decided. Don't propose technology unless I state it as a constraint.
 
 When you have enough:
-1. Fill BRIEF.md. One page, product level only.
+1. Fill BRIEF.md. One page, product level only. harness/examples/BRIEF.md shows the level of detail. Write "Out of scope" with care: name what a builder might add without being asked. Builders and critics check every contract against this file.
 2. Replace the example in features.json with the real list.
    - Keep F-001 as the walking skeleton for this project.
    - Size each feature to fit one session.
@@ -17,7 +17,7 @@ When you have enough:
    - Leave `checks` empty and every `passes` false.
    - Set risk to "high" where a mistake loses or leaks data, touches money or auth, or reaches a live system.
    - Start a verify step only I can run (live systems, real credentials) with `Owner only (Claude never runs this):`.
-3. Put anything unsettled under "Open questions" in BRIEF.md.
+3. Put anything unsettled under "Open questions" in BRIEF.md, with who answers it. When I answer one, work it into the section it affects and remove it. When none are left, write "None." The list can't be locked until then.
 4. Add each safety limit I gave you to the boundaries table in CLAUDE.md. For each one, propose the hook or permission rule that would enforce it. I add it to .claude/settings.json; you're denied edits there.
 
 Leave "locked" false. I'll lock the list after I read it.
@@ -28,9 +28,9 @@ Leave "locked" false. I'll lock the list after I read it.
 ```
 Run ./init.sh, read PROGRESS.md, then run `bun run next --brief`.
 
-If it names a Critic step, or only steps waiting on Chuck, say so and stop. Otherwise do the step it names, for the feature it names:
+If it names a Critic step, or only steps waiting on Chuck, say so and stop. Otherwise do the step it names, for the feature it names. Before every step except write-contract, read contracts/<id>.md and the feature's entry in features.json.
 
-- write-contract: If the feature touches code you haven't read, send one to three `scout` agents first, one per area. Write contracts/<id>.md from contracts/_TEMPLATE.md. Write `n/a` in each Hand-off line that doesn't apply. Commit.
+- write-contract: Read BRIEF.md, DECISIONS.md and the feature's entry in features.json. If the feature needs something the brief puts Out of scope, breaks a Given constraint, or turns on a decision nobody has made, don't settle it yourself. Add the question to DECISIONS.md, commit, quote the line, say what Chuck has to decide, and stop. If the feature touches code you haven't read, send one to three `scout` agents first, one per area. Write contracts/<id>.md from contracts/_TEMPLATE.md, with the Outcome copied word for word; the check compares them. Write `n/a` in each Hand-off line that doesn't apply. Commit.
 - revise-contract: Fix the contract for the Contract review findings, empty that line, commit. Count earlier failed contract reviews first: `git log --oneline --grep "^<id>: contract review, fails"`. At two or more, follow "Stuck" below before you change anything.
 - build: Run `bun run modules <id>`. If it says fan out, follow "Fan out" below. Otherwise write the feature's tests first, watch them fail, then build. Build only this feature. Then send the `verifier` agent the `verify` steps, except those marked "Owner only", and report what it saw. Fix what failed and send it again. `bun run check` must pass. Write today's date in the Built line and commit.
 - fix-diff: Fix the Diff review findings and empty that line. Count earlier failed diff reviews first: `git log --oneline --grep "^<id>: diff review, fails"`. At two or more, follow "Stuck" below before you change anything. Verify again as in build, update Built, commit.
@@ -55,6 +55,8 @@ After each step, run `bun run next --brief` again. Carry on while it names this 
 
 Never run a verify step marked "Owner only", and never write the Owner run line. Never run the critic as an agent of this session; you wrote the feature.
 
+A decision the brief, the contract and the code don't show goes in DECISIONS.md, with who made it.
+
 Before you stop, rewrite PROGRESS.md, commit, and run `bun run done <id>`. If it says not done, keep going or say plainly why you can't. End your reply with the full output of `bun run next`.
 
 One feature per session. Don't start the next one.
@@ -68,7 +70,7 @@ Don't use it for an interview or a critic session. Those need judgment, not pers
 ```
 /goal Follow the Build prompt in PROMPTS.md for <id>, now at step "<step>". Met when your latest message shows the output of `bun run done <id>`, run after your last commit, and that output starts with "done: <id>". A summary or a claim is not enough; the command's output must be there.
 
-Also met, with the work stopped, when your latest message shows one of these: `bun run next` refusing for a reason you may not fix, quoted; or a committed "Stuck" section in contracts/<id>.md that says no guess held up.
+Also met, with the work stopped, when your latest message shows one of these: `bun run next` refusing for a reason you may not fix, quoted; a line of BRIEF.md, quoted, that <id> conflicts with, or a decision only Chuck can make; or a committed "Stuck" section in contracts/<id>.md that says no guess held up.
 
 Limits: work on <id> only. Don't start the step that comes next, and don't act as the critic. Don't run an "Owner only" step or write the Owner run line. Don't weaken, skip or delete a test. Stop after 20 turns and say what's left.
 ```
@@ -87,14 +89,14 @@ Every hand-off starts a fresh session: run `/clear`, then paste what `bun run ne
 ```
 You're reviewing feature <id>. You didn't write it.
 
-Read contracts/<id>.md, the feature's entry in features.json, and the diff since <commit>.
+Read BRIEF.md, contracts/<id>.md, the feature's entry in features.json, and the diff since <commit>.
 
-<before building>  Is the contract complete? Do its proofs actually prove the outcome? If it lists modules, are the types and errors between them exact enough to build each one alone?
-<after building>   Does the change do what the contract says? Do the checks test the outcome, or just the code?
+<before building>  Is the contract complete? Does it add anything the brief puts Out of scope, or break a Given constraint? Do its proofs actually prove the outcome? If it lists modules, are the types and errors between them exact enough to build each one alone?
+<after building>   Does the change do what the contract says? Does it stay inside the brief's Out of scope and Given constraints? Do the checks test the outcome, or just the code?
 
 You may send one `verifier` agent per proof or verify step. It reports; you judge. Report only failures, each with evidence: a command and its output, or a file and line. Skip style. Don't edit code.
 
-A finding fails the review only if it breaks the outcome, loses or leaks data, or leaves a proof that doesn't prove what it claims. Anything else that's real goes in a `## Notes for the next session` section after Hand-off, numbered, with its evidence. Notes don't fail the review.
+A finding fails the review only if it breaks the outcome, crosses the brief's scope or a Given constraint, loses or leaks data, or leaves a proof that doesn't prove what it claims. Anything else that's real goes in a `## Notes for the next session` section after Hand-off, numbered, with its evidence. Notes don't fail the review.
 
 Write your verdict into the contract's Hand-off section: the Contract review line before building, the Diff review line after. Write `YYYY-MM-DD, none` if nothing fails. Otherwise write `YYYY-MM-DD, fails.` and number the findings below it. Commit the contract alone, with the message `<id>: contract review, none` or `<id>: contract review, fails` (diff review after building). End your reply with the full output of `bun run next`.
 ```

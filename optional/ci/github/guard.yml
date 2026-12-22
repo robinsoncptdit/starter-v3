@@ -59,7 +59,7 @@ jobs:
         if: ${{ !contains(github.event.pull_request.labels.*.name, 'guard-change') }}
         run: |
           changed=0
-          for p_path in scripts/check-features.ts scripts/stop-gate.ts scripts/guards.ts scripts/agent-scope.ts .githooks .claude/settings.json .claude/agents .github/workflows; do
+          for p_path in scripts/check-features.ts scripts/check-brief.ts scripts/stop-gate.ts scripts/guards.ts scripts/agent-scope.ts .githooks .claude/settings.json .claude/agents .github/workflows; do
             if [ ! -e "trusted/$p_path" ] && [ ! -e "pr/$p_path" ]; then
               continue
             fi

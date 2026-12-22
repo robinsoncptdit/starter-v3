@@ -101,7 +101,7 @@ describe("bun run next", () => {
   test("--check passes on the template and fails on a placeholder in a committed contract", () => {
     const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": templateFeatures });
     expect(runNext(dir, "--check")).toMatchObject({ code: 0, stdout: "", stderr: "" });
-    commit(dir, { "contracts/F-001.md": contractText({ "Contract review": "<risk high only: none>" }) });
+    commit(dir, { "contracts/F-001.md": contractText({ "Contract review": "<risk high only: none>" }, "It starts.") });
     const r = runNext(dir, "--check");
     expect(r.code).toBe(1);
     expect(r.stderr).toContain("hand-off check: 1 problem(s)");
@@ -172,5 +172,17 @@ describe("bun run next --goal", () => {
     expect(r.stdout).toContain("You're reviewing feature F-001.");
     expect(r.stdout).not.toContain("/goal");
     expect(r.stderr).toContain("critic");
+  });
+});
+
+describe("bun run next --check and the contract's Outcome", () => {
+  test("fails when the Outcome doesn't match features.json", () => {
+    const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": features([feat("F-001")]) });
+    commit(dir, { "contracts/F-001.md": contractText(NO_OWNER, "It mostly works.") });
+    const r = runNext(dir, "--check");
+    expect(r.code).toBe(1);
+    expect(r.stderr).toContain("F-001: the contract's Outcome");
+    commit(dir, { "contracts/F-001.md": contractText(NO_OWNER, "It works.") });
+    expect(runNext(dir, "--check").code).toBe(0);
   });
 });

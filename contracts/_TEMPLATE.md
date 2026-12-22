@@ -4,7 +4,7 @@ Write this at the start of the feature, before any code, and keep it to one scre
 
 ## Outcome
 
-<Copy it from features.json, word for word.>
+<Copy it from features.json, word for word. `bun run check` compares them.>
 
 ## Approach
 

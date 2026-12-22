@@ -73,7 +73,7 @@ describe("readModules", () => {
 
 const features = JSON.stringify({
   locked: false,
-  features: [{ id: "F-001", title: "x", outcome: "x", verify: ["x"], checks: [], risk: "standard", depends_on: [], passes: false }],
+  features: [{ id: "F-001", title: "x", outcome: "It works.", verify: ["x"], checks: [], risk: "standard", depends_on: [], passes: false }],
 });
 const na = { "Contract review": "n/a", "Diff review": "n/a", "Owner run": "n/a" } as const;
 const withModules = (modules: string) => contractText(na).replace("## Hand-off", `${modules}## Hand-off`);

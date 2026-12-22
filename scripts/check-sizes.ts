@@ -12,6 +12,8 @@ export const CAPS = {
   progressChars: 2000,
   decisionRows: 15,
   claudeLines: 99,
+  briefLines: 80,
+  briefChars: 6000,
 } as const;
 
 const PROGRESS_HOME =
@@ -31,7 +33,7 @@ function decisionRows(text: string): number {
 }
 
 /** Size problems in the files given, keyed by path relative to the root. */
-export function sizeErrors(files: Partial<Record<"PROGRESS.md" | "DECISIONS.md" | "CLAUDE.md", string>>): string[] {
+export function sizeErrors(files: Partial<Record<"PROGRESS.md" | "DECISIONS.md" | "CLAUDE.md" | "BRIEF.md", string>>): string[] {
   const errors: string[] = [];
   const progress = files["PROGRESS.md"];
   if (progress !== undefined) {
@@ -62,6 +64,13 @@ export function sizeErrors(files: Partial<Record<"PROGRESS.md" | "DECISIONS.md" 
       );
     }
   }
+  const brief = files["BRIEF.md"];
+  if (brief !== undefined && (lineCount(brief) > CAPS.briefLines || brief.length > CAPS.briefChars)) {
+    errors.push(
+      `BRIEF.md has ${lineCount(brief)} lines and ${brief.length} characters; the caps are ${CAPS.briefLines} and ${CAPS.briefChars}. ` +
+        "Every contract and critic session reads it. Keep it to one page at product level; technical detail goes in the feature's contract.",
+    );
+  }
   return errors;
 }
 
@@ -74,7 +83,7 @@ function main(): number {
     return 1;
   }
   const files: Record<string, string> = {};
-  for (const p of ["PROGRESS.md", "DECISIONS.md", "CLAUDE.md"]) {
+  for (const p of ["PROGRESS.md", "DECISIONS.md", "CLAUDE.md", "BRIEF.md"]) {
     if (existsSync(join(root, p))) files[p] = readFileSync(join(root, p), "utf8");
   }
   const errors = sizeErrors(files);

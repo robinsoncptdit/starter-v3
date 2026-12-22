@@ -7,6 +7,7 @@ import { join } from "node:path";
 const RUNS = [
   ["bun", join(import.meta.dir, "check-features.ts")],
   ["bun", join(import.meta.dir, "next.ts"), "--check"],
+  ["bun", join(import.meta.dir, "check-brief.ts")],
   ["bun", join(import.meta.dir, "check-sizes.ts")],
   ["bun", "run", "check"],
 ];
