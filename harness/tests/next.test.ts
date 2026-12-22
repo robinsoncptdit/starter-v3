@@ -156,6 +156,55 @@ describe("bun run next --brief", () => {
   });
 });
 
+const example = await projectFile("harness/examples/BRIEF.md");
+const unfinished = example.replace(/None\.\s*$/, "- Who pays? Answered by: Finance.\n");
+
+describe("before the list is locked", () => {
+  test("an unfinished brief means the interview comes next, not F-001", () => {
+    const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": templateFeatures, "BRIEF.md": unfinished });
+    const r = runNext(dir);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toStartWith("Next: Interview. BRIEF.md isn't finished.\n---\n");
+    expect(r.stdout).toContain("Interview me");
+    expect(runNext(dir, "--brief").stdout).toBe("Next: Interview. BRIEF.md isn't finished.\n");
+  });
+  test("a finished brief waits on Chuck to lock the list", () => {
+    const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": templateFeatures, "BRIEF.md": example });
+    const r = runNext(dir);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toStartWith("Waiting on you: ");
+    expect(r.stdout).toContain('"locked": true');
+    expect(r.stdout).not.toContain("---");
+  });
+  test("once locked, building starts", () => {
+    const locked = templateFeatures.replace('"locked":false', '"locked":true');
+    const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": locked, "BRIEF.md": example });
+    expect(runNext(dir, "--brief").stdout).toBe("Next: Build, write-contract. F-001. Fresh session.\n");
+  });
+  test("a goal can't run an interview", () => {
+    const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": templateFeatures, "BRIEF.md": unfinished });
+    const r = runNext(dir, "--goal");
+    expect(r.stdout).not.toContain("/goal");
+    expect(r.stderr).toContain("interview");
+  });
+});
+
+describe("bun run next --session", () => {
+  test("a refusal is text on stdout and exit 0, so /next still loads", () => {
+    const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": features([feat("F-001")]) });
+    commit(dir, { "contracts/F-001.md": contractText(NO_OWNER) });
+    write(dir, { "contracts/F-001.md": contractText(NO_OWNER, "Edited.") });
+    const r = runNext(dir, "--session");
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain("next: F-001: contracts/F-001.md has uncommitted changes");
+    expect(r.stdout).toContain("Quote");
+  });
+  test("otherwise it prints what bun run next prints", () => {
+    const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": templateFeatures });
+    expect(runNext(dir, "--session").stdout).toBe(runNext(dir).stdout);
+  });
+});
+
 describe("bun run next --goal", () => {
   test("a Build step prints the /goal prompt, filled in", () => {
     const dir = makeRepo({ "PROMPTS.md": promptsMd, "features.json": templateFeatures });

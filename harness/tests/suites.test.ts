@@ -1,7 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { projectRoot } from "./helpers/git-repo";
+import { cleanupRepos, git, gitEnv, makeRepo, projectRoot, write } from "./helpers/git-repo";
+
+afterAll(cleanupRepos);
 
 // The Stop hook runs `bun run check` at every stop, so that check covers the
 // project's tests and the guards only. The harness's own tests run from
@@ -38,5 +40,22 @@ describe("pre-commit", () => {
   });
   test("refuses to commit a locked list while the brief is unfinished", () => {
     expect(hook).toContain("bun scripts/check-brief.ts --staged");
+  });
+
+  // The suite tests the harness. A commit that leaves the harness alone can't break it.
+  test("runs the harness suite only when a harness file is staged", () => {
+    const pass = "process.exit(0);\n";
+    const dir = makeRepo({
+      "scripts/check-features.ts": pass,
+      "scripts/check-brief.ts": pass,
+      "harness/tests/red.test.ts": 'import { expect, test } from "bun:test";\ntest("red", () => expect(1).toBe(2));\n',
+    });
+    const commitWith = (files: Record<string, string>) => {
+      write(dir, files);
+      git(dir, "add", "-A");
+      return Bun.spawnSync(["bash", join(projectRoot, ".githooks/pre-commit")], { cwd: dir, env: gitEnv }).exitCode;
+    };
+    expect(commitWith({ "src/a.ts": "" })).toBe(0);
+    expect(commitWith({ "PROMPTS.md": "x" })).not.toBe(0);
   });
 });

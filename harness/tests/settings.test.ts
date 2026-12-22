@@ -23,6 +23,23 @@ describe(".claude/settings.json", () => {
     expect(settings.permissions.deny).toContain("Agent(isolation:worktree)");
   });
 
+  // A `!` rule can't reach a rule that starts with `/`, so `Read(!/.env.example)`
+  // carved nothing out of `Read(/.env.*)` and the example file stayed blocked.
+  test("blocks .env files anywhere but leaves .env.example readable", () => {
+    const deny = settings.permissions.deny;
+    const at = (r: string) => deny.indexOf(r);
+    expect(at("Read(.env)")).toBeGreaterThan(-1);
+    expect(at("Read(.env.*)")).toBeGreaterThan(-1);
+    expect(at("Read(!.env.example)")).toBeGreaterThan(at("Read(.env.*)"));
+    expect(deny.filter((r) => r.startsWith("Read(!/") || r.startsWith("Read(/"))).toEqual([]);
+  });
+
+  test("turns off Superpowers here, whose skills start their own planning and worktrees", () => {
+    const plugins = (settings as unknown as { enabledPlugins: Record<string, boolean> }).enabledPlugins;
+    expect(plugins["superpowers@claude-plugins-official"]).toBe(false);
+    expect(plugins["superpowers@superpowers-marketplace"]).toBe(false);
+  });
+
   test("runs the agent scope hook on every edit and shell command", () => {
     const pre = (settings.hooks.PreToolUse ?? []) as { matcher?: string; hooks: { command: string }[] }[];
     const h = pre.find((x) => x.hooks.some((c) => c.command.includes("scripts/agent-scope.ts")));

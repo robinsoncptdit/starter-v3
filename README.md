@@ -29,11 +29,11 @@ Copy it to start a new project. Don't build inside this folder.
 
 2. In the copy, run `./init.sh`. It installs the dependencies, points git at `.githooks/`, and runs the harness tests and `bun run check`. Both must pass before anything else happens.
 3. Make the first commit.
-4. **Interview session.** Open Claude Code in the copy and paste the "Interview" prompt from `PROMPTS.md`. Claude asks questions until it can write `BRIEF.md` and `features.json`.
+4. **Interview session.** Run `claude` from the project folder and accept the trust prompt. Hooks and project settings don't run until you do. Then type `/next`. Claude asks questions until it can write `BRIEF.md` and `features.json`.
 5. Read both files. Answer the open questions and check "Out of scope", since builders hold every feature to it. Then set `"locked": true` in `features.json` and commit. The commit is refused while the brief is unfinished.
-6. **Build sessions.** Each one is a fresh session and does one feature. Run one of these in your terminal and paste what it prints:
-   - `bun run next --copy` to work alongside it;
-   - `bun run next --goal --copy` to let it run on its own. Use auto mode.
+6. **Build sessions.** Each one is a fresh session and does one feature:
+   - to work alongside it, type `/clear`, then `/next`;
+   - to let it run on its own, run `bun run next --goal --copy` in your terminal, then type `/clear` and paste. Use auto mode.
 
 You don't need `/init`. `CLAUDE.md` is already written. Fill in its `<placeholders>` during the interview.
 
@@ -43,20 +43,20 @@ You don't need `/init`. `CLAUDE.md` is already written. Fill in its `<placeholde
 
 | Step | What happens | Agents |
 |---|---|---|
-| write-contract | Read the brief, the open decisions and the code the feature touches, then write the contract. Stop if the feature crosses the brief. | `scout`, one per area |
+| write-contract | Read the brief, the open decisions and the code the feature touches, then write the contract. Stop if the feature crosses the brief. | `scout`, only when the code spans several areas |
 | build | Tests first, then code. Alone, or side by side when the contract lists modules. | `test-writer` and `module-builder`, one per module |
 | build, verify | Follow the `verify` steps against the running app. | `verifier` |
 | finish | Record the proof files and set `passes`. | none |
 
 ### `/goal`
 
-`bun run next --goal` prints the Build prompt as a goal for the feature that's next. `/goal` keeps Claude working until a small model, reading only the conversation, agrees the condition is met. So the condition is one line of command output: `bun run done <id>` starting with `done:`. That command passes only when:
+`bun run next --goal` prints a one-line goal for the feature that's next. It points Claude at the Build prompt. `/goal` keeps Claude working until a small model, reading only the conversation, agrees the condition is met. So the condition is one line of command output: `bun run done <id>` starting with `done:`. That command passes only when:
 
 - the check passes;
 - everything is committed;
 - the feature passes, or waits on the critic or on you.
 
-It never carries a session past a critic step, an owner run or into the next feature. It stops after 20 turns.
+It never carries a session past a critic step, an owner run or into the next feature. It stops after 30 turns. Each agent that reports back uses one.
 
 ### Fan-out and module contracts
 
@@ -82,7 +82,7 @@ Every file a project keeps has someone who reads it at the step where it matters
 | `PROGRESS.md` | Where things stand now, for people. History is `git log`. | You, and each build session as it starts. | Every session rewrites it | At most 20 lines |
 | `DECISIONS.md` | Decisions still open, or not written anywhere else yet. | A build session before it writes a contract. | Any session. A settled row moves into the brief or a contract. | At most 15 rows |
 | `CLAUDE.md` | Commands, the session loop, boundaries and what enforces each, and corrections. | Claude Code loads it into every session and agent. | You | Under 100 lines |
-| `PROMPTS.md` | The interview, build, goal, critic and scaffolding-review prompts. | `bun run next` prints from it. | You | The harness tests |
+| `PROMPTS.md` | The interview, build, goal, critic and scaffolding-review prompts. | `bun run next`, which `/next` runs. A goal run reads it directly. | You | The harness tests |
 
 These run the harness. You rarely open them:
 
@@ -90,7 +90,8 @@ These run the harness. You rarely open them:
 |---|---|
 | `contracts/_TEMPLATE.md` | The blank contract a builder copies. |
 | `.claude/agents/*.md` | The four agents. Claude Code loads each one's description, and the rest when it's sent. |
-| `.claude/settings.json` | Deny rules and hooks. |
+| `.claude/skills/next/SKILL.md` | `/next`. Only you can start it. |
+| `.claude/settings.json` | Deny rules, hooks, and Superpowers turned off for this project. |
 | `harness/manifest.json` | The harness's own files, for `bun run harness:diff`. |
 | `harness/examples/BRIEF.md` | A finished brief, for the interview to copy the level of. |
 | `package.json`, `tsconfig.json` | The `bun run` commands and TypeScript settings. The project adds to them. |
@@ -115,7 +116,7 @@ A question that comes up after the lock goes in `DECISIONS.md`. The builder adds
 - **`bun run done <id>`**, which a goal run needs to finish.
 - **You**, before you accept anything.
 
-The pre-commit hook (`.githooks/pre-commit`) runs the feature guard and the brief check on what's staged, then the harness's own tests. Those live in `harness/tests/` and stay out of the check, so the end of every turn runs only the project's tests and the guards.
+The pre-commit hook (`.githooks/pre-commit`) runs the feature guard and the brief check on what's staged. It runs the harness's own tests only when a harness file is staged. Those live in `harness/tests/` and stay out of the check, so the end of every turn runs only the project's tests and the guards.
 
 Two things the Stop hook handles on purpose:
 
@@ -158,6 +159,8 @@ The settings deny Claude the obvious ways around: the unlock variable, `--no-ver
 
 This guards against drift, not against someone determined to defeat it. Rules match command text, so an agent that tried hard enough could still write a file through a shell command, weaken a test, or change `package.json`, `tsconfig.json` or a `bunfig.toml`. Those files stay open because a project needs them. Review changes to them in every diff. For a guard the agent can't reach, turn on the CI below.
 
+Two limits come from Claude Code. Hooks don't run in a folder you haven't trusted. A Stop hook that runs past 10 minutes is dropped and the turn ends, so keep `bun run check` well under that.
+
 ## Risk tiers
 
 Each feature is `"risk": "standard"` or `"risk": "high"`.
@@ -178,7 +181,7 @@ The critic is always its own session, never an agent of the build session. The b
 
 ## Hand-offs
 
-A build session carries one feature through its Build steps and stops when `bun run next` names anything else: a critic step, a step waiting on you, or another feature. Every build session ends its reply with that output. To move on, run `/clear` and paste it.
+A build session carries one feature through its Build steps and stops when `bun run next` names anything else: a critic step, a step waiting on you, or another feature. Every build session ends its reply with that output. To move on, type `/clear`, then `/next`.
 
 A step only you can run, such as a check against a live system, starts with "Owner only" in `features.json`. When you've done it, run `bun run owner <id>` in your own terminal. It asks whether it passed, writes the result into the contract and commits it. It refuses inside Claude Code and without a terminal. That stops a session that follows its rules, but nothing stops a hand edit of the line. Chuck accepted that on 2026-12-09 rather than require signed commits.
 
@@ -229,28 +232,36 @@ Built 2026-12-22 from starter-template at `d656609`, plus its uncommitted Decemb
 - `BRIEF.md` and `DECISIONS.md` now have readers. In starter-template the interview wrote them and no prompt read them again.
 - The list can't be locked over an unfinished brief, and a contract's Outcome must match `features.json`.
 - Every build step after the first rereads the contract.
+- `/next` starts a session. Pasting a prompt works less well: Claude Code marks a long paste as text from somewhere else.
+- A new project is sent to the interview, then told to lock the list. Before, `bun run next` named F-001 straight away.
+- `.env.example` is readable. The old exception for it never worked, because `!` can't undo a rule that starts with `/`.
+- Superpowers is off in these projects. Its skills start their own planning and worktrees, which this harness does its own way. To turn it back on, delete its lines from `enabledPlugins` in `.claude/settings.json`.
+- Commits that don't touch the harness skip its test suite, and sessions no longer print a whole prompt back at the end.
 - The old design notes under `docs/` stayed behind.
 
 ## Proven, and not yet
+
+Checked on 2026-12-22 against the documentation for Claude Code 2.1.355, whose `claude plugin validate .claude` accepts the agents and the skill. Older versions may lack some of what this uses, so run `claude update` first.
 
 **Proven live in starter-template and people-inventory, December 2026.** These parts carried over unchanged:
 
 - the SessionStart hook prints the next step, and a Stop hook message reaches the screen;
 - a failing check sends Claude back to work;
 - Bash deny rules fire, and Edit deny rules load;
-- the Interview prompt, and the Build and Critic prompts in their earlier form.
+- the Interview, Build and Critic prompts in their earlier, pasted form.
 
 **Tested by script only.** The harness suite covers all of these. None has run in a live Claude Code session yet:
 
 - the Stop hook during a real `/goal` run, and with real background agents;
 - the `/goal` prompt, and whether the checking model reads `bun run done` the way it should;
+- `/next`, and the interview routing;
 - the four agents, the scope hook, and a full fan-out;
 - the `Agent(isolation:worktree)` deny rule;
 - a builder stopping because a feature crosses the brief.
 
 **Never run anywhere:** the CI workflows, `bun run owner` in a live project, and an Edit or Read deny rule refusing something.
 
-Try them in this order in a small project: one standard feature with `--goal`, then one feature with two modules. Move each item up when you've seen it work.
+Try them in this order in a small project: the interview with `/next`, one standard feature with `/next`, one with `--goal`, then one feature with two modules. Move each item up when you've seen it work.
 
 ## Why it's shaped this way
 

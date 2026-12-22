@@ -4,14 +4,16 @@
 //   bun run next            the decision, then the prompt
 //   bun run next --copy     also copy the prompt to the clipboard (pbcopy)
 //   bun run next --goal     a Build step as a /goal that runs until `bun run done` says so
+//   bun run next --session  the same, for the /next skill: a refusal is printed, never an error
 //   bun run next --brief    the decision lines only, no prompt (for use mid-session)
 //   bun run next --check    the hand-off consistency check (part of `bun run check`)
 //
 // Routes on features.json, the contracts' Hand-off lines and git only.
 // PROGRESS.md is for people and is never read here.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { briefErrors } from "./check-brief";
 import type { Feature } from "./check-features";
 import { outcomeError } from "./handoff";
 import { readModules } from "./modules";
@@ -61,6 +63,25 @@ export function render(d: Decision, promptsMd: string, goal = false): Rendered {
   return { stdout: `${lines.join("\n")}\n---\n${prompt}`, stderr: note, code: 0, prompt };
 }
 
+/** Before the list is locked: finish the interview, then Chuck locks it. A project without a brief skips this. */
+function beforeLock(root: string, promptsMd: string, goal: boolean): Rendered | undefined {
+  const raw = JSON.parse(readFileSync(join(root, "features.json"), "utf8")) as { locked: boolean };
+  const brief = join(root, "BRIEF.md");
+  if (raw.locked || !existsSync(brief)) return undefined;
+  if (briefErrors(readFileSync(brief, "utf8")).length === 0) {
+    const line = 'Waiting on you: read BRIEF.md and features.json. When the list is right, set "locked": true in features.json and commit.';
+    return { stdout: `${line}\n`, stderr: "", code: 0 };
+  }
+  let prompt: string;
+  try {
+    prompt = extractPrompt(promptsMd, "Interview");
+  } catch (e) {
+    return { stdout: "", stderr: `next: ${(e as Error).message}\n`, code: 1 };
+  }
+  const note = goal ? "next: an interview needs you, not a goal; this is its usual prompt\n" : "";
+  return { stdout: `Next: Interview. BRIEF.md isn't finished.\n---\n${prompt}`, stderr: note, code: 0, prompt };
+}
+
 function check(root: string): number {
   if (!hasCommits(root)) return 0;
   let features: Feature[];
@@ -88,7 +109,18 @@ function check(root: string): number {
 }
 
 function main(argv: string[]): number {
-  const unknown = argv.filter((a) => a !== "--copy" && a !== "--check" && a !== "--brief" && a !== "--goal");
+  if (!argv.includes("--session")) return answer(argv);
+  // A skill whose command fails never loads, so print the refusal for the session to deal with.
+  const r = Bun.spawnSync(["bun", import.meta.path, ...argv.filter((a) => a !== "--session")], { stdout: "pipe", stderr: "pipe" });
+  process.stdout.write(`${r.stdout.toString()}${r.stderr.toString()}`);
+  if (r.exitCode !== 0) {
+    console.log("\nThe router refused. Quote that line to Chuck and stop, unless PROMPTS.md (\"Build\") says you may fix it.");
+  }
+  return 0;
+}
+
+function answer(argv: string[]): number {
+  const unknown = argv.filter((a) => a !== "--copy" && a !== "--check" && a !== "--brief" && a !== "--goal" && a !== "--session");
   if (unknown.length > 0) {
     console.error(`next: unknown argument ${unknown[0]}`);
     return 1;
@@ -115,7 +147,8 @@ function main(argv: string[]): number {
     console.error(`next: ${(e as Error).message}`);
     return 1;
   }
-  const r = render(route(features, loadContracts(root, features)), promptsMd, argv.includes("--goal"));
+  const goal = argv.includes("--goal");
+  const r = beforeLock(root, promptsMd, goal) ?? render(route(features, loadContracts(root, features)), promptsMd, goal);
   // --brief keeps a session's context small: the decision lines without the prompt.
   process.stdout.write(argv.includes("--brief") && r.prompt !== undefined ? r.stdout.slice(0, r.stdout.indexOf("\n---\n") + 1) : r.stdout);
   process.stderr.write(r.stderr);

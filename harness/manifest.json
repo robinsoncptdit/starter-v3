@@ -5,6 +5,7 @@
     ".claude/agents/test-writer.md",
     ".claude/agents/verifier.md",
     ".claude/settings.json",
+    ".claude/skills/next/SKILL.md",
     ".gitattributes",
     ".githooks/pre-commit",
     "CLAUDE.md",

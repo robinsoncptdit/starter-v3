@@ -26,6 +26,7 @@ describe.skipIf(!inTemplate)("README agrees with the harness (template only)", a
     const handoffs = section(readme, "Hand-offs");
     expect(handoffs).not.toContain("Each step of a feature runs in a fresh session.");
     expect(handoffs).toContain("carries one feature through its Build steps");
+    expect(handoffs).toContain("`/next`");
   });
 
   test("CLAUDE.md lists every command a session uses, and its caps match the size check", async () => {

@@ -1,4 +1,8 @@
 {
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": false,
+    "superpowers@superpowers-marketplace": false
+  },
   "permissions": {
     "deny": [
       "Bash(git push *)",
@@ -27,11 +31,12 @@
       "Edit(/.githooks/**)",
       "Edit(/.claude/settings.json)",
       "Edit(/.claude/agents/**)",
+      "Edit(/.claude/skills/next/**)",
       "Edit(/.github/**)",
       "Edit(/optional/ci/**)",
-      "Read(/.env)",
-      "Read(/.env.*)",
-      "Read(!/.env.example)"
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)"
     ]
   },
   "hooks": {

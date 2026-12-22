@@ -1,7 +1,7 @@
 // Pulls prompts out of PROMPTS.md by heading, so the file stays the one
 // place a prompt's text lives.
 
-export function extractPrompt(promptsMd: string, heading: "Build" | "Critic" | "Goal"): string {
+export function extractPrompt(promptsMd: string, heading: "Interview" | "Build" | "Critic" | "Goal"): string {
   const md = promptsMd.replaceAll("\r\n", "\n");
   const m = new RegExp(`^## ${heading}\\b[^\\n]*\\n[\\s\\S]*?^\`\`\`[^\\n]*\\n([\\s\\S]*?)^\`\`\``, "m").exec(md);
   if (!m?.[1]) throw new Error(`PROMPTS.md has no "${heading}" section with a code block`);

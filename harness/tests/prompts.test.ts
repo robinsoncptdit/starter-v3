@@ -41,8 +41,8 @@ describe("hand-off instructions", () => {
   test("Build prompt says what to do when bun run next refuses", () => {
     expect(extractPrompt(promptsMd, "Build")).toContain("If `bun run next` refuses");
   });
-  test("Critic prompt ends with the output of bun run next", () => {
-    expect(extractPrompt(promptsMd, "Critic")).toContain("End your reply with the full output of `bun run next`.");
+  test("Critic prompt ends with the next step", () => {
+    expect(extractPrompt(promptsMd, "Critic")).toContain("End your reply with the output of `bun run next --brief`.");
   });
 });
 
@@ -59,26 +59,29 @@ describe("test isolation", () => {
 });
 
 describe("context stays bounded", () => {
-  test("Build prompt uses --brief mid-run and the full output only at the end", () => {
+  test("Build prompt never prints a whole prompt back; /next loads it", () => {
     const build = extractPrompt(promptsMd, "Build");
     expect(build).toContain("run `bun run next --brief`");
-    expect(build).toContain("End your reply with the full output of `bun run next`.");
+    expect(build).toContain("End your reply with the output of `bun run next --brief`.");
+    expect(build).not.toContain("full output");
   });
 });
 
 describe("goal prompt", () => {
-  // Claude Code refuses a /goal condition over 4,000 characters.
-  test("names the feature and step, has a turn limit, and fits", () => {
+  // Claude Code collapses a paste over 800 characters or three lines into a
+  // placeholder, and a command only counts at the start of a message.
+  test("names the feature and step, has a turn limit, and pastes as one short line", () => {
     const g = fillGoal(extractPrompt(promptsMd, "Goal"), "F-003", "build");
     expect(g).toStartWith("/goal ");
     expect(g).toContain("`bun run done F-003`");
     expect(g).toContain("build");
     expect(g).toMatch(/stop after \d+ turns/i);
     expect(g).not.toMatch(/<(id|step)>/);
-    expect(g.length).toBeLessThan(4000);
+    expect(g.trimEnd().split("\n")).toHaveLength(1);
+    expect(g.length).toBeLessThan(760);
   });
   test("leaves the critic to a session that didn't write the feature", () => {
-    expect(extractPrompt(promptsMd, "Goal")).toContain("Don't start the step that comes next");
+    expect(extractPrompt(promptsMd, "Goal")).toContain("Don't start the next step");
     expect(extractPrompt(promptsMd, "Build")).toContain("Never run the critic as an agent of this session");
   });
 });
@@ -121,5 +124,24 @@ describe("every project file has a reader", () => {
     const interview = promptsMd.slice(promptsMd.indexOf("## Interview"), promptsMd.indexOf("## Build"));
     expect(interview).toContain("harness/examples/BRIEF.md");
     expect(interview).toContain('"None."');
+  });
+});
+
+describe("agents run in the background", () => {
+  test("the Build prompt says to end the turn and wait, not to poll", () => {
+    expect(extractPrompt(promptsMd, "Build")).toContain("Agents run in the background");
+  });
+});
+
+// Claude sees a long paste marked as text from somewhere else. A skill the
+// user types isn't, so /next is how a session starts.
+describe("/next", async () => {
+  const skill = await projectFile(".claude/skills/next/SKILL.md");
+  test("only the user can start it, and it loads the prompt from the router", () => {
+    expect(skill).toMatch(/^disable-model-invocation: true$/m);
+    expect(skill).toMatch(/^!`bun run --silent next --session`$/m);
+  });
+  test("the command it runs is pre-approved, or the skill would abort", () => {
+    expect(skill).toMatch(/^allowed-tools: Bash\(bun run --silent next --session\)$/m);
   });
 });

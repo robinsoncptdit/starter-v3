@@ -8,7 +8,7 @@ Agents skip this list and do only what they were given.
 
 1. Run `./init.sh`. If it fails, fixing it is this session's work.
 2. Read `PROGRESS.md`.
-3. Run `bun run next` and do the step it names, for the feature it names. `PROMPTS.md` ("Build") gives the steps.
+3. Run `bun run next --brief` and do the step it names, for the feature it names. `PROMPTS.md` ("Build") gives the steps. `/next` has already done this when Chuck typed it.
 4. Before you stop, rewrite `PROGRESS.md`, commit, and run `bun run done <id>`. If it says not done, say plainly why.
 
 ## Commands
@@ -17,7 +17,8 @@ Agents skip this list and do only what they were given.
 - `bun run check`: typecheck, tests, the feature guard, the hand-off check and the size check. This is the definition of done.
 - `bun test`: every test, the harness's included. `bun run harness:test`: the harness's own tests (`harness/tests/`), which `./init.sh` and pre-commit run; the check leaves them out.
 - `bun run typecheck`: strict TypeScript only.
-- `bun run next`: what happens next and the prompt to paste into a fresh session. `--brief` prints only the decision lines (use it mid-session); `--goal` prints a Build step as a `/goal`; `--copy` also copies the prompt.
+- `/next`: Chuck types it to start a session. It loads the prompt `bun run next` picks.
+- `bun run next`: what happens next, and its prompt. `--brief` prints only the decision lines (use it mid-session); `--goal` prints a Build step as a `/goal`; `--copy` also copies the prompt.
 - `bun run done <id>`: whether this session is finished with a feature, and what's left if not.
 - `bun run modules <id>`: whether agents can build the feature side by side, and what each one gets.
 - `bun run owner <id>`: Chuck only, in his own terminal. Records the result of a feature's owner-only verify steps.

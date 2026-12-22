@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 # Refuses a commit whose staged features.json breaks the feature guard or is
-# locked while the staged BRIEF.md is unfinished, or while the harness's own tests fail. The Stop hook leaves those tests out.
+# locked while the staged BRIEF.md is unfinished. When a harness file is
+# staged, also refuses while the harness's own tests fail. The Stop hook
+# leaves those tests out.
 set -euo pipefail
 bun scripts/check-features.ts --staged
 bun scripts/check-brief.ts --staged
+
+staged="$(git diff --cached --name-only --no-renames)"
+if ! grep -qE '^(harness|scripts|optional|\.githooks|\.claude)/|^(PROMPTS|CLAUDE|README)\.md$|^contracts/_TEMPLATE\.md$|^(package|tsconfig)\.json$|^init\.sh$|^\.gitattributes$' <<<"$staged"; then
+  exit 0
+fi
 # The tests make throwaway repositories. Git's variables for this one (a
 # temporary index under commit -a, GIT_DIR in a worktree) must not reach them.
 unset $(git rev-parse --local-env-vars)
