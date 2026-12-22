@@ -313,14 +313,14 @@ v2's own changes from starter-template are in its README.
 
 Checked on 2026-12-22 against Claude Code 2.1.355 and its documentation. Older versions may lack some of what this uses, so run `claude update` first.
 
-**Proven live in starter-template and people-inventory, December 2026:**
+**Proven live in starter-template and a project built from it, December 2026:**
 
 - the SessionStart hook prints the next step, and a Stop hook message reaches the screen;
 - a failing check sends Claude back to work;
 - Bash deny rules fire, and Edit deny rules load;
 - the Interview, Build and Critic prompts in their earlier, pasted form.
 
-**Seen working in starterv2test (v2), 2026-12-22:**
+**Seen working in a v2 test project, 2026-12-22:**
 
 - the interview through `/next`: it wrote the brief and six features, and the list was locked with no question open;
 - a build session that hit something it may not change logged it in `DECISIONS.md` and stopped.
