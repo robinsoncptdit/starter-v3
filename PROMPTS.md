@@ -1,6 +1,6 @@
 # Prompts
 
-Start every session with `/clear`, then `/next`. The skill asks `bun run next` which of these prompts comes now and loads it, filled in. Don't paste them: Claude Code marks a long paste as text from somewhere else, not as your request.
+`bun run auto` starts every session for you. By hand, use `/clear`, then `/next`. The skill asks `bun run next` which of these prompts comes now and loads it, filled in. Don't paste them: Claude Code marks a long paste as text from somewhere else, not as your request.
 
 ## Interview (once, at the start)
 
@@ -64,9 +64,9 @@ Before you stop, rewrite PROGRESS.md, commit, and run `bun run done <id>`. If it
 One feature per session. Don't start the next one.
 ```
 
-## Goal (a Build session that runs on its own; `bun run next --goal` prints it filled in)
+## Goal (a Build session that runs on its own; `bun run auto` sends it, and `bun run next --goal` prints it filled in)
 
-Use it when you want to walk away. Run it in auto mode; `/goal` doesn't change permissions. It's one short line on purpose: a longer paste collapses, and Claude Code only sees a command at the very start of a message.
+By hand, run it in auto mode; `/goal` doesn't change permissions. It's one short line on purpose: a longer paste collapses, and Claude Code only sees a command at the very start of a message.
 Don't use it for an interview or a critic session. Those need judgment, not persistence.
 
 ```
@@ -80,7 +80,7 @@ contract → critic → build → critic → flip `passes`.
 Each critic verdict with findings sends it back to a build session.
 A failed owner run on a high-risk feature goes back to the critic, then to Chuck.
 
-Every hand-off starts a fresh session: `/clear`, then `/next`.
+Every hand-off starts a fresh session. `bun run auto` does that. By hand: `/clear`, then `/next`.
 
 ## Critic (risk "high" features only, in a session that didn't build it)
 

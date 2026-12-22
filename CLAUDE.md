@@ -17,6 +17,7 @@ Agents skip this list and do only what they were given.
 - `bun run check`: typecheck, tests, the feature guard, the hand-off check and the size check. This is the definition of done.
 - `bun test`: every test, the harness's included. `bun run harness:test`: the harness's own tests (`harness/tests/`), which `./init.sh` and pre-commit run; the check leaves them out.
 - `bun run typecheck`: strict TypeScript only.
+- `bun run auto`: Chuck only, in his own terminal. Runs the project, with a fresh session for each feature and each review.
 - `/next`: Chuck types it to start a session. It loads the prompt `bun run next` picks.
 - `bun run next`: what happens next, and its prompt. `--brief` prints only the decision lines (use it mid-session); `--goal` prints a Build step as a `/goal`; `--copy` also copies the prompt.
 - `bun run done <id>`: whether this session is finished with a feature, and what's left if not.
@@ -52,7 +53,8 @@ Each rule names what enforces it. A rule enforced by prose only says so, and get
 | A contract's Outcome is the feature's, word for word. | `scripts/next.ts --check` |
 | A feature stays inside the brief's Out of scope and Given constraints. | prose only (`PROMPTS.md`, "Build" and "Critic"); a critic checks it on high-risk features |
 | No two modules own the same file. | `scripts/modules.ts` via the hand-off check. Staying inside your own module's files is prose only |
-| The critic never runs as an agent of the session that built the feature. | prose only (`PROMPTS.md`, "Build") |
+| The critic never runs as an agent of the session that built the feature. | `scripts/auto.ts` gives it its own session. By hand, prose only (`PROMPTS.md`, "Build") |
+| Claude never starts `bun run auto`. | `.claude/settings.json` deny; `scripts/auto.ts` refuses with CLAUDECODE set |
 | Claude never runs an owner-only verify step or records its result. | prose only. `scripts/owner.ts` refuses without a terminal or with CLAUDECODE set, which stops a session following its rules but can be got around; nothing stops a hand edit of the Owner run line. Chuck accepted this as a deterrent on 2026-12-09; signed commits aren't planned |
 | Secrets live outside the repo and are never printed. | prose only: <replace with a hook> |
 | <project safety rule, e.g. no writes to a live system> | <hook, permission or "prose only"> |

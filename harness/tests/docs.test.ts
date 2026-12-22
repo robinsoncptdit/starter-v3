@@ -31,7 +31,7 @@ describe.skipIf(!inTemplate)("README agrees with the harness (template only)", a
 
   test("CLAUDE.md lists every command a session uses, and its caps match the size check", async () => {
     const claude = await projectFile("CLAUDE.md");
-    for (const c of ["check", "next", "done", "modules", "owner", "harness:diff", "harness:test"]) {
+    for (const c of ["auto", "check", "next", "done", "modules", "owner", "harness:diff", "harness:test"]) {
       expect([c, claude.includes(`bun run ${c}`)]).toEqual([c, true]);
       expect([c, c in pkg.scripts]).toEqual([c, true]);
     }

@@ -13,7 +13,7 @@ import { firstFailure } from "./guards";
 import { hasCommits, loadContract, loadFeatures, repoRoot } from "./repo";
 import { stepFor } from "./route";
 
-function dirtyFiles(root: string): string[] {
+export function dirtyFiles(root: string): string[] {
   const r = Bun.spawnSync(["git", "status", "--porcelain", "--untracked-files=all"], { cwd: root, stdout: "pipe", stderr: "pipe" });
   return r.stdout.toString().split("\n").filter(Boolean).map((l) => l.slice(3));
 }

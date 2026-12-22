@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit",
     "features:check": "bun scripts/check-features.ts",
     "next": "bun scripts/next.ts",
+    "auto": "bun scripts/auto.ts",
     "done": "bun scripts/done.ts",
     "modules": "bun scripts/modules.ts",
     "owner": "bun scripts/owner.ts",

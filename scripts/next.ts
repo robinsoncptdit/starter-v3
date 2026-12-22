@@ -64,7 +64,7 @@ export function render(d: Decision, promptsMd: string, goal = false): Rendered {
 }
 
 /** Before the list is locked: finish the interview, then Chuck locks it. A project without a brief skips this. */
-function beforeLock(root: string, promptsMd: string, goal: boolean): Rendered | undefined {
+export function beforeLock(root: string, promptsMd: string, goal: boolean): Rendered | undefined {
   const raw = JSON.parse(readFileSync(join(root, "features.json"), "utf8")) as { locked: boolean };
   const brief = join(root, "BRIEF.md");
   if (raw.locked || !existsSync(brief)) return undefined;
